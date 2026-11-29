@@ -48,6 +48,8 @@ const log=(...a)=>console.log('[robo]',...a);
   badgeTimeline:[],fps:{samples:0,avg:null,min:null},battleSecondsAvg:null,errors:[],stuck:null,finished:null,screenshots:[]};
  const errors=new Map();const addErr=(kind,msg)=>{const k=kind+': '+String(msg).slice(0,300);errors.set(k,(errors.get(k)||0)+1)};
  page.on('pageerror',e=>addErr('pageerror',e.message||e));
+ // Full stack of in-battle frame errors (the native log only prints the message).
+ await page.addInitScript(()=>{const o=console.error;window.__t2stacks=[];console.error=(...a)=>{try{if(a[1]?.stack)window.__t2stacks.push(String(a[0])+' '+String(a[1].stack).slice(0,1200))}catch{};return o.apply(console,a)}});
  page.on('console',m=>{if(m.type()==='error'&&!/favicon|Failed to load resource|WebSocket connection/.test(m.text()))addErr('console',m.text())});
  const shot=async name=>{const f=path.join(OUT,name+'.png');try{await page.screenshot({path:f});report.screenshots.push(path.basename(f))}catch{}};
  const t0=Date.now(),timeUp=()=>Date.now()-t0>MINUTES*60000;
@@ -101,7 +103,7 @@ const log=(...a)=>console.log('[robo]',...a);
     else aimSince=0;
     // Capture a NEW species when its HP is low (the real Poké Ball button).
     if(wild&&!tried&&st.canCapture&&st.foeHp>0&&st.foeHp<.45&&st.phase==='lucha'){
-     const want=await page.evaluate(()=>{const s=window.__core.readCampaign();return s.team.length<6&&(s.inventory?.pokeball||0)>0&&s.pendingWild&&!(s.dexCaught||[]).includes(s.pendingWild.id)});
+     const want=await page.evaluate(()=>{const s=window.__core.readCampaign();return s.team.length<6&&(s.inventory?.pokeball||0)>0&&s.pendingWild&&(window.__robotStuck||!(s.dexCaught||[]).includes(s.pendingWild.id))});
      if(want){tried=true;report.captureTries++;
       await page.evaluate(()=>{const c=window.__pt2Game.scene.getScene('combate');
        const z=c.children.list.find(o=>o.type==='Zone'&&o.getData?.('torre2-capture-single-button'));z?.emit('pointerdown',{},0,0,{stopPropagation(){}})});
@@ -147,13 +149,23 @@ const log=(...a)=>console.log('[robo]',...a);
    const key=s.stage+':'+s.trainer;
    if(key!==lastKey){lastKey=key;lossesHere=0;attemptsHere=0;grindLeft=0}
    // Stuck = the same opponent beat us 12 times even with training between.
-   if(lossesHere>=12||attemptsHere>=90){report.stuck={stage:s.stage,trainer:s.trainer,opponent:opp?.name||opp?.id,attempts:attemptsHere,losses:lossesHere};await shot('travado-'+key.replace(':','-'));break}
+   // Owner 2026-11-29: losing again and again → capture Pokémon and train
+   // the team up to the map's level cap before the next try.
+   if(lossesHere>=2){
+    const lv=await page.evaluate(async()=>{const src=[...document.scripts].find(x=>x.src?.includes('/main.js')).src;
+     const K=await import(new URL('./torre2/kanto-levels.js',src));const s=window.__core.readCampaign();
+     const cap=K.currentLevelCap(s.stage),lows=s.team.map(m=>m.progression?.level||5);return {cap,min:Math.min(...lows),size:s.team.length}});
+    report.levelCap=lv.cap;
+    if(lv.min<lv.cap||lv.size<6){await page.evaluate(()=>{window.__robotStuck=true});grindLeft=Math.max(grindLeft,3)}
+    else if(lossesHere>=12){report.stuck={stage:s.stage,trainer:s.trainer,opponent:opp?.name||opp?.id,attempts:attemptsHere,losses:lossesHere,atCap:true};await shot('travado-'+key.replace(':','-'));break}
+   }
+   if(attemptsHere>=600){report.stuck={stage:s.stage,trainer:s.trainer,opponent:opp?.name||opp?.id,attempts:attemptsHere,losses:lossesHere};await shot('travado-'+key.replace(':','-'));break}
    // After a loss: train in the tall grass (more each time; also captures
    // new species) before trying the same opponent again.
    const wantWild=grindLeft>0||(s.team.length<3&&Math.random()<.35);
    if(wantWild){
     const w=await page.evaluate(()=>{const r=window.__core.startWildEncounter(window.__core.readCampaign(),Math.random,null,null);return r?.ok!==false});
-    if(w){attemptsHere++;const grinding=grindLeft>0;await battle(true);if(grinding){report.grindBattles++;grindLeft--}continue}
+    if(w){attemptsHere++;const grinding=grindLeft>0;await battle(true);if(grinding){report.grindBattles++;grindLeft--}if(!grindLeft)await page.evaluate(()=>{window.__robotStuck=false});continue}
     grindLeft=0;
    }
    attemptsHere++;
@@ -170,6 +182,7 @@ const log=(...a)=>console.log('[robo]',...a);
   if(fpsAll.length){report.fps={samples:fpsAll.length,avg:+(fpsAll.reduce((a,b)=>a+b,0)/fpsAll.length).toFixed(1),min:+Math.min(...fpsAll).toFixed(1)}}
   if(battleSecs.length)report.battleSecondsAvg=+(battleSecs.reduce((a,b)=>a+b,0)/battleSecs.length).toFixed(1);
   report.errors=[...errors].map(([msg,count])=>({msg,count}));
+  try{report.errorStacks=[...new Set(await page.evaluate(()=>window.__t2stacks||[]))].slice(0,5)}catch{}
   if(report.errors.length)await shot('ultimo-estado-com-erros');
   await fsp.writeFile(path.join(OUT,'report.json'),JSON.stringify(report,null,2));
   await fsp.writeFile(path.join(OUT,'report.md'),markdown(report));
@@ -190,6 +203,7 @@ function markdown(r){
   `- **Capturas:** ${r.captures} de ${r.captureTries} tentativas · **Centro:** ${r.heals}× · **Poké Balls compradas:** ${r.ballsBought} · **Eevee:** ${r.eevee}`,
   `- **FPS na luta:** média ${r.fps.avg??'-'}, mínimo ${r.fps.min??'-'} (${r.fps.samples} amostras)`,
   r.badgeTimeline.length?'- **Insígnias:** '+r.badgeTimeline.map(b=>`#${b.badges} em ${b.minutes} min/${b.battles} lutas`).join(' · '):'- **Insígnias:** nenhuma ainda',
+  r.errorStacks?.length?'- **Pilha dos erros:**\n'+r.errorStacks.map(x=>'  - `'+x.replace(/\n/g,' ⏎ ').slice(0,600)+'`').join('\n'):'',
   r.stuck?`- **Travou:** etapa ${r.stuck.stage}, treinador ${r.stuck.trainer} (${r.stuck.opponent}) depois de ${r.stuck.attempts} tentativas e ${r.stuck.losses} derrotas`:'- **Travou:** não',
   r.errors.length?'- **Erros:**\n'+r.errors.map(e=>`  - ${e.count}× ${e.msg}`).join('\n'):'- **Erros:** nenhum',
   r.screenshots.length?'- **Prints:** '+r.screenshots.join(', '):'',''].join('\n');
