@@ -117,7 +117,7 @@ test('points shop: supplies, money and the surprise box (only items not obtained
  const owned=new Set(['leftovers','charcoal']);
  for(let i=0;i<40;i++){const r=buyWithPoints(s,'heldbox',()=>i/40,keys);assert.ok(!owned.has(r.lastHeldItem),r.lastHeldItem);assert.ok(r.heldObtained.includes(r.lastHeldItem))}
  const all={missionPoints:300,inventory:{held:{}},heldObtained:keys};
- assert.equal(buyWithPoints(all,'heldbox',Math.random,keys),null);assert.equal(shopItemState(all,box,keys).ok,false);
+ {const r=buyWithPoints(all,'heldbox',Math.random,keys);assert.ok(r===null||r.lastHeldItem==='machobrace','only the Macho Brace (single-use rule) can come again')}
  const m=buyWithPoints(s,'money5k');assert.equal(m.money,5100);
  const k=buyWithPoints(s,'status10');assert.equal(k.inventory.antidote,2);assert.equal(k.inventory.iceheal,2);
 });

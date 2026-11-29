@@ -3920,7 +3920,7 @@ create(){
   this.uiLabel(112,176,'POTENCIAL',8,'#ffe08a',[.5,.5],4);
   const starPts=r=>Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,q=i%2?r*.45:r;return new Phaser.Geom.Point(Math.cos(a)*q,Math.sin(a)*q)});
   for(let i=0;i<5;i++){
-   const on=i<stars,sg=this.add.graphics({x:64+i*24,y:194}).setDepth(4);
+   const on=i<stars,sg=this.add.graphics({x:64+i*24,y:189}).setDepth(4);
    if(on){sg.fillStyle(0x7a4a00,1).fillPoints(starPts(10),true);sg.fillStyle(0xffd23f,1).fillPoints(starPts(8.5),true);
     sg.fillStyle(0xfff3b0,1).fillPoints(starPts(3.5).map(pt=>new Phaser.Geom.Point(pt.x-1.5,pt.y-2)),true)}
    else{sg.fillStyle(0x0c1725,1).fillPoints(starPts(10),true);sg.fillStyle(0x34465f,1).fillPoints(starPts(8),true)}
@@ -3929,14 +3929,14 @@ create(){
    if(on&&stars===5)this.tweens.add({targets:sg,alpha:.65,duration:700,delay:700+i*120,yoyo:true,repeat:-1});
   }
   // Dedicated power card: score and meter stay clear of the potential rows.
-  nativeRect(g,22,204,180,24,0x0c1725,5);
-  g.lineStyle(1,glow,.85).strokeRoundedRect(22,204,180,24,5);
-  this.uiLabel(29,212,'FORÇA TOTAL',7,MENU_UI.amarillo,[0,.5],4);
-  this.uiLabel(195,212,String(power)+'/100',9,'#'+glow.toString(16).padStart(6,'0'),[1,.5],4).setData('torre2-ficha-power',power);
-  g.fillStyle(0x26384f,1).fillRoundedRect(29,220,166,4,2);
-  if(power>0)g.fillStyle(glow,1).fillRoundedRect(29,220,Math.max(2,166*power/100),4,2);
+  nativeRect(g,22,202,180,22,0x0c1725,5);
+  g.lineStyle(1,glow,.85).strokeRoundedRect(22,202,180,22,5);
+  this.uiLabel(29,209,'FORÇA TOTAL',7,MENU_UI.amarillo,[0,.5],4);
+  this.uiLabel(195,209,String(power)+'/100',8,'#'+glow.toString(16).padStart(6,'0'),[1,.5],4).setData('torre2-ficha-power',power);
+  g.fillStyle(0x26384f,1).fillRoundedRect(29,217,166,3,1);
+  if(power>0)g.fillStyle(glow,1).fillRoundedRect(29,217,Math.max(2,166*power/100),3,1);
   // Stats: segmented bar (31 points) + FireRed-style judge word.
-  POTENTIAL_STATS.forEach(([k,label],i)=>{const v=p[k],y=232+i*20,c=[0x64cb9c,0xf6a268,0x7ab3f5][i];
+  POTENTIAL_STATS.forEach(([k,label],i)=>{const v=p[k],y=238+i*21,c=[0x64cb9c,0xf6a268,0x7ab3f5][i];
    this.uiLabel(22,y,label,8,MENU_UI.suave,[0,.5],4);
    nativeRect(g,46,y-5,84,10,0x0c1725,3);
    const seg=Math.round(v/31*12);
@@ -3971,7 +3971,7 @@ create(){
   this.uiLabel(288,116,'ITEM EQUIPADO',8,MENU_UI.amarillo,[0,.5],4);
   this.uiLabel(288,131,item?HELD_ITEMS[item].name:'Nenhum',10,item?'#9ff0bf':'#8ea2c8',[0,.5],4).setData('torre2-ficha-item',item||'none');
   const only=item&&HELD_ITEMS[item].only&&!HELD_ITEMS[item].only.includes(member.id);
-  estrechar(this.uiLabel(288,146,item?itemDesc(item)+(only?' · sem efeito neste Pokémon':''):HOW_TO_GET,7,only?'#ffb3b3':'#dcf4fb',[0,.5],4),item?240:326);
+  estrechar(this.uiLabel(288,147,item?itemDesc(item)+(only?' · sem efeito neste Pokémon':''):'Toque num item da bolsa para ver de onde ele vem e equipar.',7,only?'#ffb3b3':'#dcf4fb',[0,.5],4),item?240:326);
   if(item)this.button(572,132,84,20,'TIRAR',()=>equip(null),true,8).setData('torre2-ficha-equip','none');
   // Bag: original FRLG icons, 2 rows of 14, pages when there are more.
   const owned=Object.entries(cur.inventory?.held||{}).filter(([k,n])=>n>0&&HELD_ITEMS[k]);
@@ -4174,15 +4174,15 @@ create(){
                   ['DEF',stats.defense,165,0x7ab3f5],['SPD',stats.speed,200,0x9cd4d7]];
   statRows.forEach(([name,value,max,color],i)=>{
    const y=194+i*20;
-   label(25,y,name,C.muted,10);label(198,y,String(value),C.white,10).setOrigin(1,0);
+   label(25,y,name,C.muted,10);label(200,y,String(value),C.white,10).setOrigin(1,0);
    // Tiny potential percent under the bar (HP/ATK/DEF; not for Mewtwo tester).
    const pk={HP:'hp',ATK:'atk',DEF:'def'}[name];
    if(pk&&member.id!=='mewtwo'){const pc=potentialPercent(potentialOf(member)[pk],pk);
-    textoMenu(this,158,y+7,pc,{tam:5,color:pc.startsWith('+')?'#8ff0b5':pc.startsWith('−')?'#ff9d9d':'#b9c8e0',borde:2,colorBorde:MENU_UI.bordeTexto,literal:true}).setOrigin(.5,.5).setDepth(16).setData('torre2-summary-pct',pk+':'+pc)}
+    textoMenu(this,152,y+7,pc,{tam:5,color:pc.startsWith('+')?'#8ff0b5':pc.startsWith('−')?'#ff9d9d':'#b9c8e0',borde:2,colorBorde:MENU_UI.bordeTexto,literal:true}).setOrigin(.5,.5).setDepth(16).setData('torre2-summary-pct',pk+':'+pc)}
    const bar=this.add.graphics().setDepth(14),ratio=Math.min(1,Math.max(0,value/max));
-   bar.fillStyle(0x0a1422,1).fillRoundedRect(56,y+2,90,9,4);bar.fillStyle(0x1d3046,1).fillRoundedRect(57,y+3,88,7,3);
-   bar.fillStyle(color,1).fillRoundedRect(57,y+3,Math.max(6,88*ratio),7,3);
-   bar.fillStyle(0xffffff,.30).fillRect(59,y+4,Math.max(2,88*ratio-4),1);
+   bar.fillStyle(0x0a1422,1).fillRoundedRect(56,y+2,78,9,4);bar.fillStyle(0x1d3046,1).fillRoundedRect(57,y+3,76,7,3);
+   bar.fillStyle(color,1).fillRoundedRect(57,y+3,Math.max(6,76*ratio),7,3);
+   bar.fillStyle(0xffffff,.30).fillRect(59,y+4,Math.max(2,76*ratio-4),1);
   });
   if(member.id==='mewtwo')label(25,282,'TESTE · GOLPES LIBERADOS','#ffcd7b',10);
   // Individual Pokémon (README 5/9/1/10): potential, hidden ability, item.
