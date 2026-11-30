@@ -108,9 +108,9 @@ export const KANTO_DEX=Object.freeze('Bulbasaur,Ivysaur,Venusaur,Charmander,Char
 // Stage indexes stay stable for existing saves. 13 early route trainers,
 // gradually more towards Giovanni, a real Victory Road, then direct Elite
 // Four and Champion battles rather than dozens of identical boss rematches.
-// Owner 2026-11-30: the League is only the Elite Four and the Champion (no
-// Victory Road trainer ladder before Lorelei).
-export const TRAINERS_PER_GYM=stage=>stage<8?13+stage*2:0;
+// Stage 8: 17 Victory Road trainers BEFORE the League; the League itself
+// (owner 2026-11-30) is only Lorelei, Bruno, Agatha, Lance and the Champion.
+export const TRAINERS_PER_GYM=stage=>stage<8?13+stage*2:stage===8?17:0;
 
 // NPC species follow the same Kanto level thresholds as player evolutions.
 // Never choose an arbitrary branch (Eevee), and never evolve a fighter mid-battle.
