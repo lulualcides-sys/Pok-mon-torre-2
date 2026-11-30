@@ -678,7 +678,9 @@ function cityPanel(scene,layer,state,all,handlers={}){
  mapZone.on('pointerdown',(_p,_x,_y,e)=>{e?.stopPropagation?.();journeyPage(scene,state,handlers)});
  layer.add(mapZone);
  const league=state.stage>=8;
- text(scene,layer,x+108,y+18,(league?'LIGA ÍNDIGO':(spec.city||'KANTO')).toUpperCase(),12,UI.amarillo);
+ // Stage 8 before Lorelei is the Victory Road (owner 2026-11-30).
+ const victoryRoad=state.stage===8&&(state.trainer||0)<TRAINERS_PER_GYM(8);
+ estrechar(text(scene,layer,x+108,y+18,(victoryRoad?'VICTORY ROAD':league?'LIGA ÍNDIGO':(spec.city||'KANTO')).toUpperCase(),victoryRoad?10:12,UI.amarillo),78);
  text(scene,layer,x+108,y+34,(league?(spec.leader||'ELITE'):'LÍDER '+(spec.leader||'')).toUpperCase(),9,UI.suave);
  if(spec.type){
   const g=scene.add.graphics();layer.add(g);pastillaTipo(g,x+82,y+44,spec.type,52,11);
@@ -864,7 +866,7 @@ function cardsPage(scene,state,handlers){
     slot=>scenicDiorama(scene,slot,x+8,y+28,iw,ih,state.stage,page));
    const rg=scene.add.graphics();layer.add(rg);aro(rg,x+7,y+27,iw+2,ih+2,gymView?UI.oro:UI.panelBorde,6);
    const title=state.stage>=12?'DESAFIO FINAL':gymView?'GINÁSIO DE '+city.toUpperCase():
-    narrow?(state.stage>=8?'LIGA ÍNDIGO':city.toUpperCase()):'JORNADA EM KANTO';
+    narrow?(state.stage===8&&(state.trainer||0)<TRAINERS_PER_GYM(8)?'VICTORY ROAD':state.stage>=8?'LIGA ÍNDIGO':city.toUpperCase()):'JORNADA EM KANTO';
    estrechar(text(scene,layer,x+pw/2,y+14,title,11,UI.amarillo),pw-12);
    if(!gymView){
     const open=scene.add.zone(x+8+iw/2,y+28+ih/2,iw,ih).setInteractive({useHandCursor:true})

@@ -55,6 +55,7 @@ export function towerReward(floor){
 }
 // --- run lifecycle (return new state objects; the caller saves) -------------
 export function startTowerRun(s,seed=Date.now()){
+ if(s?.leagueRun===true&&!s?.champion)return {ok:false,reason:'Dentro da Liga só dá para seguir para o próximo desafio.'};
  const st=towerStatus(s);if(st.state!=='open')return {ok:false,reason:st.reason};
  const t={active:true,floor:1,seed:Math.floor(Number(seed)||1)%2147483647||1,best:towerBest(s),
   hpMark:teamHpMark(s),token:null,started:Date.now()};
