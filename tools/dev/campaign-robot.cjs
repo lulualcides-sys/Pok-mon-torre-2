@@ -84,7 +84,7 @@ const log=(...a)=>console.log('[robo]',...a);
    // One real battle; resolves when the campaign scene is back.
   async function battle(wild){
    const before=await state();
-   await page.evaluate(([wild])=>{const s=window.__pt2Game.scene.getScene('campanha');s.enterBattle(window.__core.readCampaign(),wild,{skipStory:true})},[wild]);
+   await page.evaluate(([wild])=>{const s=window.__pt2Game.scene.getScene('campanha');s.enterBattle(window.__core.readCampaign(),wild,{skipStory:true,leagueOk:true})},[wild]);
    try{await page.waitForFunction(()=>{const c=window.__pt2Game.scene.getScene('combate');return c?.sys.isActive()&&c.fase==='lucha'},null,{timeout:90000})}
    catch{await shot('falha-inicio-luta-'+report.battles);throw Error('a luta não começou em 90 s')}
    const bt=Date.now();let tried=false,aimSince=0;
@@ -143,8 +143,16 @@ const log=(...a)=>console.log('[robo]',...a);
    const ev=await page.evaluate(()=>{const s=window.__core.readCampaign(),p=window.__core.pendingEeveeEvolution(s);if(!p)return false;window.__core.chooseEeveeEvolution(s,p.uid,'random');return true});
    if(ev)report.eevee++;
    s=await state();
-   if(s.team.every(m=>(m.hp??100)<=0)||(s.team[s.active]?.hp??100)<=0||s.team.some(m=>(m.hp??100)<35)){await page.evaluate(()=>window.__core.healTeam(window.__core.readCampaign()));report.heals++}
+   if(s.team.every(m=>(m.hp??100)<=0)||(s.team[s.active]?.hp??100)<=0||s.team.some(m=>(m.hp??100)<35)){const how=await page.evaluate(()=>{const c=window.__core;let s=c.readCampaign();
+     if(c.healTeam(s)!==false)return 'center';
+     // Inside the League: bag medicine only (FireRed rules).
+     let used=0;for(let i=0;i<s.team.length;i++){for(let k=0;k<4;k++){s=c.readCampaign();const m=s.team[i];if(!m||!((m.hp??100)>0)||(m.hp??100)>=80)break;
+      const item=(s.inventory?.superpotion||0)>0?'superpotion':(s.inventory?.potion||0)>0?'potion':null;if(!item)break;const r=c.usePotion(s,item,i);if(r?.ok===false)break;used++}}
+     return 'potions:'+used});
+     if(how==='center')report.heals++;else report.potionsUsed=(report.potionsUsed||0)+Number(how.split(':')[1]||0)}
    s=await state();
+   // Before the League: stock up on Super Potions (no Center or Mart inside).
+   if(s.stage===8&&!s.leagueRun&&(s.inventory?.superpotion||0)<20){const n=await page.evaluate(()=>{let n=0;for(let i=0;i<25;i++){const s=window.__core.readCampaign();if((s.inventory?.superpotion||0)>=20)break;const r=window.__core.purchaseItem(s,'superpotion');if(r?.ok===false)break;n++}return n});report.potionsBought=(report.potionsBought||0)+n}
    if((s.inventory?.pokeball||0)<2&&s.money>=600){const n=await page.evaluate(()=>{let n=0;for(let i=0;i<5;i++){const r=window.__core.purchaseItem(window.__core.readCampaign(),'pokeball');if(r?.ok===false)break;n++}return n});report.ballsBought+=n}
    s=await state();
    const opp=await page.evaluate(()=>{const o=window.__core.currentOpponent(window.__core.readCampaign());return o?{id:o.id,leader:!!o.leader,name:o.name}:null});
@@ -223,6 +231,7 @@ function markdown(r){
   `- **Resultado:** ${r.finished} · ${r.badges} insígnia(s)${r.goalBadges==='tudo'?' · meta: zerar o jogo (8 insígnias + Liga)':' de '+r.goalBadges} · etapa ${r.stage}${r.champion?' · 🏆 CAMPEÃO':''}`,
   `- **Inicial:** ${r.starter} · **parte ${r.part}** · ${r.minutesUsed} min nesta parte, ${r.minutesTotal} min no total`,
   `- **Lutas:** ${r.battles} (${r.wins} vitórias, ${r.losses} derrotas; ${r.wild} selvagens, ${r.grindBattles} de treino) · média ${r.battleSecondsAvg??'-'} s por luta`,
+  r.potionsUsed||r.potionsBought?`- **Liga:** ${r.potionsBought||0} Super Poções compradas · ${r.potionsUsed||0} poções usadas`:'',
   `- **Capturas:** ${r.captures} de ${r.captureTries} tentativas · **Centro:** ${r.heals}× · **Poké Balls compradas:** ${r.ballsBought} · **Eevee:** ${r.eevee}`,
   `- **FPS na luta:** média ${r.fps.avg??'-'}, mínimo ${r.fps.min??'-'} (${r.fps.samples} amostras)`,
   r.badgeTimeline.length?'- **Insígnias:** '+r.badgeTimeline.map(b=>`#${b.badges} em ${b.minutes} min/${b.battles} lutas`).join(' · '):'- **Insígnias:** nenhuma ainda',

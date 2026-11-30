@@ -27,7 +27,7 @@ import {readLegacy,saveLegacy,syncLegacy,TITLES,titleById,ACHIEVEMENT_REWARDS,re
 import {cargarPMD,soloFormas} from '../sprites.js';
 import {availableMoves,selectedMoves,resolveLoadout,pokemonStats,isPendingApprovalMove,filterMoveLibrary,canonicalMoveKey,campaignMoveSlotReason,suggestedCampaignMoveSlot,upcomingCampaignMoves} from './move-pool.js';
 import {earlyKantoSlotPlan,nativeKantoEvolutionPlan,EARLY_KANTO_LEARNSETS} from './early-kanto-species.js';
-import {trainerRecord,readCampaign,createPlayerCampaign,saveCampaign,resetCampaign,
+import {isLeagueFight,inLeague,LEAGUE_LOCKED,trainerRecord,readCampaign,createPlayerCampaign,saveCampaign,resetCampaign,
  GYMS,STAGES,TRAINERS_PER_GYM,STARTERS,currentOpponent,trainerSpeciesForLevel,startBattle,
  resolveBattle,attemptCapture,selectTeamMember,healTeam,KANTO_DEX,
  storePokemon,withdrawPokemon,swapPokemon,wildAvailability,startWildEncounter,
@@ -994,6 +994,7 @@ create(){
   // Destroyed when another screen clears the scene: delayed hub messages
   // must not appear over the Summary or other screens (owner print 2026-11-22).
   const hubMark=this.add.zone(-10,-10,1,1),hubAlive={get active(){return hubScene.children.list.includes(hubMark)}},hubScene=this;
+  if(inLeague(state))this.queueHubNotice(500,()=>{if(this.scene.isActive()&&hubAlive.active)this.campaignNotice('Liga Pokémon: sem Centro e sem loja · use poções · perder volta para a Lorelei','#ffd47a')});
   if(!deferEeveeChoice)this.promptPendingEeveeEvolution(state);
   // First visit only: point out the main buttons (never blocks input).
   // Rare missions (3% per new map): rolled once for each map reached.
@@ -2063,6 +2064,20 @@ create(){
   },false,'torre2-capture-nickname');
   btn(418,'CONTINUAR ▶',done,true,'torre2-capture-continue');
   this.__torre2CaptureResult={id:member.id,newDex:!!lc.newDex,where:lc.where,stars};
+ }
+ leagueEntryDialog(state,go){
+  const D=9300,objs=[];const keep=o=>{if(o)objs.push(o);return o};const close=()=>objs.forEach(o=>o?.active&&o.destroy());
+  keep(this.add.zone(320,180,640,360).setDepth(D).setInteractive());
+  const g=keep(this.add.graphics().setDepth(D+1));g.fillStyle(0x020814,.86).fillRect(0,0,640,360);
+  nativeMarco(g,110,60,420,230,'panel',{borde:MENU_UI.oro});
+  const L=(y,s,c,v)=>keep(this.uiLabel(320,y,v,s,c,[.5,.5],D+3));
+  L(88,15,'#ffda6a','Liga Pokémon');
+  L(122,9,'#ffffff','Lorelei, Bruno, Agatha, Lance e o Campeão, um depois do outro.');
+  L(146,9,'#ff9daa','Lá dentro não há Centro Pokémon nem loja: só as poções da bolsa.');
+  L(168,9,'#ff9daa','Vencer não cura a equipe. Perder para qualquer um volta para a Lorelei.');
+  L(196,9,'#9ff0bf','Prepare a equipe e compre poções antes de entrar!');
+  const b1=this.button(230,256,170,28,'◀ AINDA NÃO',()=>close(),false,10).setDepth(D+6);this.children.list.slice(-3).forEach(o=>{if(o!==b1)o.setDepth?.(D+5);keep(o)});
+  const b2=this.button(410,256,170,28,'ENTRAR ▶',()=>{close();go()},true,10).setDepth(D+6).setData('torre2-league-enter',true);this.children.list.slice(-3).forEach(o=>{if(o!==b2)o.setDepth?.(D+5);keep(o)});
  }
  // The single place each battle item comes from (owner 2026-11-24).
  heldSourceText(key){
@@ -3145,7 +3160,9 @@ create(){
   match.mandos=[touch?'tactil':'kbm','cpu'];
   this.launchBattle(match,false);
  }
- enterBattle(state,wild=false,{skipStory=false}={}){
+ enterBattle(state,wild=false,{skipStory=false,leagueOk=false}={}){
+  // Entering the League (Lorelei): FireRed rules, confirmed once.
+  if(!wild&&!leagueOk&&isLeagueFight(state)&&!inLeague(state))return this.leagueEntryDialog(state,()=>this.enterBattle(readCampaign()||state,false,{skipStory,leagueOk:true}));
   // Rival / Team Rocket / leader: FireRed-style story scene first.
   if(!wild&&!skipStory){const story=storyFor(state,currentOpponent(state),{leadTypes:this.speciesTypes(state.team?.[state.active]?.id)});
    if(story)return this.playStory(state,story,next=>this.enterBattle(next,false,{skipStory:true}));}
@@ -3460,6 +3477,7 @@ create(){
   if(!this.load.isLoading())this.load.start();
  }
  centerScreen(state){
+  if(inLeague(readCampaign()||state))return this.campaignNotice(LEAGUE_LOCKED,'#ff9daa');
   this.__torre2CenterBusy=false;
   this.children.removeAll(true);this.backdrop();
   text(this,320,20,'CENTRO POKÉMON',{...titleStyle,fontSize:'22px'}).setOrigin(.5);
@@ -3567,6 +3585,7 @@ create(){
    .setData('torre2-center-back',true);
  }
  martScreen(state,page=0,errorText=''){
+  if(inLeague(readCampaign()||state))return this.campaignNotice(LEAGUE_LOCKED,'#ff9daa');
   this.children.removeAll(true);this.backdrop();
   this.screenBanner(20,240,'POKÉ MART','shop');
   const top=this.add.graphics().setDepth(4);

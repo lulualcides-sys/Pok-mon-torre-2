@@ -181,3 +181,12 @@ test('capture result card: recorded once by the core, shown on the map, then cle
  assert.match(scene,/torre2-capture-nickname/);assert.match(scene,/NOVO NA POKÉDEX!/);
  assert.match(cap,/foi capturado!/);
 });
+test('League like FireRed: Elite Four + Champion only, no Center inside, loss → back to Lorelei',()=>{
+ const core=read('torre2-campaign-core.js'),scene=read('torre2-campaign-scene.js');
+ assert.match(core,/TRAINERS_PER_GYM=stage=>stage<8\?13\+stage\*2:0;/);
+ assert.match(core,/next\.stage=LEAGUE_STAGE;next\.trainer=TRAINERS_PER_GYM\(LEAGUE_STAGE\);next\.leagueRun=false;/);
+ assert.match(core,/if\(!league\)member\.hp=100;/);
+ assert.match(core,/export function healTeam\(s\)\{\n if\(inLeague\(s\)\)/);
+ assert.match(scene,/leagueEntryDialog\(state,go\)/);
+ assert.match(scene,/centerScreen\(state\)\{\n  if\(inLeague/);
+});

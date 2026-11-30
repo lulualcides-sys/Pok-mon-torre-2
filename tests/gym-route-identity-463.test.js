@@ -47,7 +47,7 @@ test('Rival and Rocket identities are retained on routes without adding fights',
 test('no save schema or number of checkpoints changed by route relocation',()=>{
  const core=readFileSync('tools/pokearena/torre2-campaign-core.js','utf8');
  const cards=readFileSync('tools/pokearena/torre2-trainer-cards.js','utf8');
- assert.match(core,/TRAINERS_PER_GYM=stage=>stage<8\?13\+stage\*2:stage===8\?17:0/);
+ assert.match(core,/TRAINERS_PER_GYM=stage=>stage<8\?13\+stage\*2:0;/,"owner 2026-11-30: League = Elite Four + Champion only");
  assert.match(core,/const node=routeNode\(s.stage,s.trainer,TRAINERS_PER_GYM\(s.stage\)\)/);
  assert.match(cards,/currentOpponent\(\{\.\.\.state,trainer:index/);
 });
