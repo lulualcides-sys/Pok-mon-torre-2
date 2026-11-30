@@ -133,6 +133,73 @@ const log=(...a)=>console.log('[robo]',...a);
    await sleep(600);
    return {won,before,after};
   }
+  // Owner 2026-11-30: "quero o robô jogando igual uma pessoa jogaria, usando
+  // tudo que é possível". Before every trainer fight it prepares like a player:
+  // teaches the TMs it owns, equips the strongest legal moves (HAB2/HAB3, and
+  // ULT from the level the game allows), gives battle items to the team,
+  // swaps stronger PC Pokémon in, cures status with bag medicine (buying it
+  // outside the League) and leads with the best Pokémon against the opponent.
+  async function prepare(){
+   const out=await page.evaluate(async()=>{
+    const src=[...document.scripts].find(x=>x.src?.includes('/main.js')).src;
+    const c=window.__core;
+    const MP=await import(new URL('./torre2/move-pool.js',src));
+    const I=await import(new URL('./torre2/individuality.js',src));
+    const done={tms:0,moves:0,items:0,cures:0,swaps:0,lead:null};
+    const SE={NORMAL:['FIGHTING'],FIRE:['WATER','GROUND','ROCK'],WATER:['ELECTRIC','GRASS'],GRASS:['FIRE','ICE','POISON','FLYING','BUG'],ELECTRIC:['GROUND'],
+     ICE:['FIRE','FIGHTING','ROCK','STEEL'],FIGHTING:['FLYING','PSYCHIC'],POISON:['GROUND','PSYCHIC'],GROUND:['WATER','GRASS','ICE'],FLYING:['ELECTRIC','ICE','ROCK'],
+     PSYCHIC:['BUG','GHOST','DARK'],BUG:['FIRE','FLYING','ROCK'],ROCK:['WATER','GRASS','FIGHTING','GROUND','STEEL'],GHOST:['GHOST','DARK'],DRAGON:['ICE','DRAGON'],DARK:['FIGHTING','BUG'],STEEL:['FIRE','FIGHTING','GROUND']};
+    let s=c.readCampaign();const o=c.currentOpponent(s);
+    const foe=[...new Set([...(c.kantoTypes(o?.id)||[]),String(c.STAGES?.[s.stage]?.type||'').toUpperCase()].filter(Boolean))];
+    const good=new Set(foe.flatMap(t=>SE[t]||[]));
+    const weak=new Set(foe.flatMap(t=>Object.entries(SE).filter(([,a])=>a.includes(t)).map(([d])=>d)));
+    const lv=m=>m?.progression?.level||5;
+    const types=m=>(c.kantoTypes(m?.id)||[]).map(x=>String(x).toUpperCase());
+    const score=m=>lv(m)*10+(types(m).some(t=>good.has(t))?25:0)-(types(m).some(t=>weak.has(t))?20:0);
+    // 1) PC: a clearly stronger Pokémon replaces the weakest team member.
+    if(!c.inLeague?.(s)){for(let k=0;k<6;k++){s=c.readCampaign();if(s.team.length>=6||!s.box.length)break;let bi=0;s.box.forEach((m,i)=>{if(score(m)>score(s.box[bi]))bi=i});try{const r=c.withdrawPokemon(s,bi);if(r===false||r?.ok===false)break;done.swaps++}catch{break}}
+     for(let k=0;k<6;k++){s=c.readCampaign();if(s.team.length<6||!s.box.length)break;
+     let bi=-1;s.box.forEach((m,i)=>{if(bi<0||score(m)>score(s.box[bi]))bi=i});
+     let ti=-1;s.team.forEach((m,i)=>{if(i===(s.active||0))return;if(ti<0||score(m)<score(s.team[ti]))ti=i});
+     if(bi<0||ti<0||score(s.box[bi])<=score(s.team[ti])+15)break;
+     try{if(c.swapPokemon(s,ti,bi)===false)break;done.swaps++}catch{break}}}
+    // 2) TMs: each owned TM goes to the strongest compatible team member.
+    for(let k=0;k<20;k++){s=c.readCampaign();const tms=[...(s.inventory?.tms||[])];let taught=false;
+     for(const tm of tms){const order=s.team.map((m,i)=>i).sort((a,b)=>lv(s.team[b])-lv(s.team[a]));
+      for(const i of order){const r=c.teachTM(c.readCampaign(),tm,i);if(r?.ok){done.tms++;taught=true;break}}if(taught)break}
+     if(!taught)break}
+    // 3) Moves: strongest legal moves in HAB2/HAB3/ULT, favouring super effective ones.
+    s=c.readCampaign();
+    for(let i=0;i<s.team.length;i++){for(const slot of [1,2,3]){s=c.readCampaign();const m=s.team[i];if(!m)continue;
+     let pool=[];try{pool=MP.availableMoves(m)}catch{continue}
+     const cur=MP.selectedMoves(m);const val=mv=>Number(mv?.dano||0)*(good.has(String(mv?.tipo||'').toUpperCase())?1.5:1);
+     const curVal=val(pool.find(x=>x.id===cur[slot]));
+     const cand=pool.filter(x=>!cur.includes(x.id)&&val(x)>curVal).sort((a,b)=>val(b)-val(a));
+     for(const mv of cand.slice(0,6)){if(c.equipCampaignMove(s,i,slot,mv.id)){done.moves++;break}}}}
+    // 4) Battle items: type item for a matching Pokémon, strong general items
+    // to the best fighters; EXP items stay for training.
+    s=c.readCampaign();const general=['choiceband','leftovers','focusband','scopelens','quickclaw','kingsrock','shellbell','brightpowder','laxincense','whiteherb','mentalherb'];
+    const order=s.team.map((m,i)=>i).sort((a,b)=>score(s.team[b])-score(s.team[a]));
+    for(const i of order){s=c.readCampaign();const m=s.team[i];if(!m||I.heldItemOf(m))continue;
+     const held=s.inventory?.held||{};const own=Object.keys(held).filter(k=>held[k]>0);
+     const typeItem=own.find(k=>types(m).includes(String(I.HELD_ITEMS[k]?.type||'').toUpperCase()));
+     const only=own.find(k=>I.HELD_ITEMS[k]?.only?.includes(m.id));
+     const key=only||typeItem||general.find(k=>own.includes(k));if(!key)continue;
+     const next=I.equipItem(s,m.uid,key);if(next){c.saveCampaign(next);done.items++}}
+    // 5) Status: cure with bag medicine (buy outside the League).
+    const cures=['fullheal','antidote','paralyzeheal','awakening','burnheal','iceheal'];
+    s=c.readCampaign();
+    for(let i=0;i<s.team.length;i++){const m=c.readCampaign().team[i];if(!m||!(m.hp>0)||(!m.status&&!m.confusion))continue;
+     for(const id of cures){let st=c.readCampaign();if(!((st.inventory?.[id]||0)>0)&&!c.inLeague?.(st))c.purchaseItem(st,id);
+      const r=c.useStatusCure(c.readCampaign(),id,i);if(r?.ok){done.cures++;break}}}
+    // 6) Lead with the best healthy Pokémon against this opponent.
+    s=c.readCampaign();let best=-1;s.team.forEach((m,i)=>{if(!(m.hp>0))return;if(best<0||score(m)>score(s.team[best]))best=i});
+    if(best>=0&&best!==s.active){c.selectTeamMember(s,best);done.lead=s.team[best].id}
+    return done});
+   report.prep=report.prep||{};
+   for(const k of ['tms','moves','items','cures','swaps'])report.prep[k]=(report.prep[k]||0)+out[k];
+   if(out.lead)report.prep.leads=(report.prep.leads||0)+1;
+  }
   let lastKey='',lossesHere=0,attemptsHere=0,grindLeft=0,lastBadges=(await state()).badges?.length||0;
   while(!timeUp()){
    let s=await state();
@@ -143,7 +210,7 @@ const log=(...a)=>console.log('[robo]',...a);
    const ev=await page.evaluate(()=>{const s=window.__core.readCampaign(),p=window.__core.pendingEeveeEvolution(s);if(!p)return false;window.__core.chooseEeveeEvolution(s,p.uid,'random');return true});
    if(ev)report.eevee++;
    s=await state();
-   if(s.team.every(m=>(m.hp??100)<=0)||(s.team[s.active]?.hp??100)<=0||s.team.some(m=>(m.hp??100)<35)){const how=await page.evaluate(()=>{const c=window.__core;let s=c.readCampaign();
+   if(s.team.every(m=>(m.hp??100)<=0)||(s.team[s.active]?.hp??100)<=0||s.team.some(m=>(m.hp??100)<(s.leagueRun?70:35))){const how=await page.evaluate(()=>{const c=window.__core;let s=c.readCampaign();
      if(c.healTeam(s)!==false)return 'center';
      // Inside the League: bag medicine only (FireRed rules).
      let used=0;for(let i=0;i<s.team.length;i++){for(let k=0;k<4;k++){s=c.readCampaign();const m=s.team[i];if(!m||!((m.hp??100)>0)||(m.hp??100)>=80)break;
@@ -200,6 +267,7 @@ const log=(...a)=>console.log('[robo]',...a);
     grindLeft=0;
    }
    attemptsHere++;
+   try{await prepare()}catch(e){addErr('aviso','preparação: '+e.message)}
    const r=await battle(false);
    if(!r.won){lossesHere++;grindLeft=Math.min(8,1+lossesHere)}
   }
@@ -231,6 +299,7 @@ function markdown(r){
   `- **Resultado:** ${r.finished} · ${r.badges} insígnia(s)${r.goalBadges==='tudo'?' · meta: zerar o jogo (8 insígnias + Liga)':' de '+r.goalBadges} · etapa ${r.stage}${r.champion?' · 🏆 CAMPEÃO':''}`,
   `- **Inicial:** ${r.starter} · **parte ${r.part}** · ${r.minutesUsed} min nesta parte, ${r.minutesTotal} min no total`,
   `- **Lutas:** ${r.battles} (${r.wins} vitórias, ${r.losses} derrotas; ${r.wild} selvagens, ${r.grindBattles} de treino) · média ${r.battleSecondsAvg??'-'} s por luta`,
+  r.prep?`- **Preparação antes das lutas:** ${r.prep.tms||0} TMs ensinadas · ${r.prep.moves||0} golpes trocados · ${r.prep.items||0} itens equipados · ${r.prep.cures||0} status curados · ${r.prep.swaps||0} trocas com o PC · ${r.prep.leads||0} vezes escolheu quem abre a luta`:'',
   r.potionsUsed||r.potionsBought?`- **Liga:** ${r.potionsBought||0} Super Poções compradas · ${r.potionsUsed||0} poções usadas`:'',
   `- **Capturas:** ${r.captures} de ${r.captureTries} tentativas · **Centro:** ${r.heals}× · **Poké Balls compradas:** ${r.ballsBought} · **Eevee:** ${r.eevee}`,
   `- **FPS na luta:** média ${r.fps.avg??'-'}, mínimo ${r.fps.min??'-'} (${r.fps.samples} amostras)`,
