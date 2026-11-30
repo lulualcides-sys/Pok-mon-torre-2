@@ -233,7 +233,20 @@ const wobbuffetImport='import{TORRE2_WOBBUFFET_FORMS}from"./torre2/wobbuffet-nat
 // globalThis.__torre2Cast (torre2/arena-trainers.js); native flow unchanged.
 const presentAnchor='presentar(l,slot,h,surge){';
 exactly(nativeSkills,presentAnchor,'native move presentation');
-const skillUpdate=nativeSkills.replace(fxImport,fxImport+wobbuffetImport)
+// Owner 2026-11-30 (campaign robot: 1000+ frame errors with Bulbasaur's
+// line): three native moves touch a sprite that was already destroyed or
+// never created. Guards only — when the sprite exists the effect is the
+// same; when it does not, the frame no longer aborts.
+const moveGuards=[
+ ['terminar(){this.g.destroy();const s=this.spr;if(s&&vfx.hay(this.e,"charco-seca")){',
+  'terminar(){this.g.destroy();const s=this.spr;if(s&&s.scene&&s.anims&&vfx.hay(this.e,"charco-seca")){','Charco end'],
+ ['this.halo.setPosition(x,y).setDepth(prof);','this.halo?.setPosition(x,y).setDepth(prof);if(!this.halo)this.nivelLuz=0;','Chorro charge light'],
+ ['if(!this.img)this.img=this.e.add.image(x,y,clave,fr).setDepth(1500.5);',
+  'if(!this.img||!this.img.scene)this.img=this.e.add.image(x,y,clave,fr).setDepth(1500.5);','energy ball image']
+];
+for(const [from,,label] of moveGuards)exactly(nativeSkills,from,label+' guard');
+let guardedSkills=nativeSkills;for(const [from,to] of moveGuards)guardedSkills=guardedSkills.replace(from,to);
+const skillUpdate=guardedSkills.replace(fxImport,fxImport+wobbuffetImport)
  .replace(fxSpread,'const FORMAS={...TORRE2_FORMS,...TORRE2_WOBBUFFET_FORMS,')
  .replace(presentAnchor,presentAnchor+'try{globalThis.__torre2Cast?.(l,slot,h)}catch{}');
 must(skillUpdate.includes('...TORRE2_WOBBUFFET_FORMS'),'Wobbuffet cast registration failed');
