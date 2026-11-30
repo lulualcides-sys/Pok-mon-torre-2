@@ -103,13 +103,15 @@ const log=(...a)=>console.log('[robo]',...a);
     else aimSince=0;
     // Capture a NEW species when its HP is low (the real Poké Ball button).
     if(wild&&!tried&&st.canCapture&&st.foeHp>0&&st.foeHp<.45&&st.phase==='lucha'){
-     const want=await page.evaluate(()=>{const s=window.__core.readCampaign();return s.team.length<6&&(s.inventory?.pokeball||0)>0&&s.pendingWild&&(window.__robotStuck||!(s.dexCaught||[]).includes(s.pendingWild.id))});
+     const want=await page.evaluate(()=>{const s=window.__core.readCampaign();const balls=(s.inventory?.pokeball||0)+(s.inventory?.greatball||0)+(s.inventory?.ultraball||0);if(!balls||!s.pendingWild)return false;
+      if((window.__robotWant||[]).includes(s.pendingWild.id))return true;
+      return s.team.length<6&&(window.__robotStuck||!(s.dexCaught||[]).includes(s.pendingWild.id))});
      if(want){tried=true;report.captureTries++;
       await page.evaluate(()=>{const c=window.__pt2Game.scene.getScene('combate');
        const z=c.children.list.find(o=>o.type==='Zone'&&o.getData?.('torre2-capture-single-button'));z?.emit('pointerdown',{},0,0,{stopPropagation(){}})});
       await sleep(400);
       await page.evaluate(()=>{const c=window.__pt2Game.scene.getScene('combate');
-       const zones=c.children.list.filter(o=>o.type==='Zone'&&o.getData?.('torre2-capture-ball')==='pokeball');zones[0]?.emit('pointerdown',{},0,0,{stopPropagation(){}})});
+       const zs=c.children.list.filter(o=>o.type==='Zone'&&o.getData?.('torre2-capture-ball')&&o.getData('torre2-capture-ball')!=='masterball');const zones=[...zs].sort((a,b)=>['ultraball','greatball','pokeball'].indexOf(a.getData('torre2-capture-ball'))-['ultraball','greatball','pokeball'].indexOf(b.getData('torre2-capture-ball')));zones[0]?.emit('pointerdown',{},0,0,{stopPropagation(){}})});
      }
     }
     // A fight over 6 minutes is recorded (print + warning) and left like a
@@ -156,6 +158,21 @@ const log=(...a)=>console.log('[robo]',...a);
      const K=await import(new URL('./torre2/kanto-levels.js',src));const s=window.__core.readCampaign();
      const cap=K.currentLevelCap(s.stage),lows=s.team.map(m=>m.progression?.level||5);return {cap,min:Math.min(...lows),size:s.team.length}});
     report.levelCap=lv.cap;
+    // Owner 2026-11-30: go back where Pokémon with a type advantage live,
+    // catch them, put them in the team and train them.
+    const plan=await page.evaluate(()=>{const c=window.__core,s=c.readCampaign();
+     const SE={NORMAL:['FIGHTING'],FIRE:['WATER','GROUND','ROCK'],WATER:['ELECTRIC','GRASS'],GRASS:['FIRE','ICE','POISON','FLYING','BUG'],ELECTRIC:['GROUND'],
+      ICE:['FIRE','FIGHTING','ROCK','STEEL'],FIGHTING:['FLYING','PSYCHIC'],POISON:['GROUND','PSYCHIC'],GROUND:['WATER','GRASS','ICE'],FLYING:['ELECTRIC','ICE','ROCK'],
+      PSYCHIC:['BUG','GHOST','DARK'],BUG:['FIRE','FLYING','ROCK'],ROCK:['WATER','GRASS','FIGHTING','GROUND','STEEL'],GHOST:['GHOST','DARK'],DRAGON:['ICE','DRAGON'],DARK:['FIGHTING','BUG'],STEEL:['FIRE','FIGHTING','GROUND']};
+     const o=c.currentOpponent(s);const foeTypes=[...new Set([...(c.kantoTypes(o?.id)||[]),String(c.STAGES?.[s.stage]?.type||'').toUpperCase()].filter(Boolean))];
+     const good=new Set(foeTypes.flatMap(t=>SE[t]||[]));
+     const bad=new Set(foeTypes.flatMap(t=>Object.entries(SE).filter(([d,a])=>a.includes(t)).map(([d])=>d)));
+     const score=id=>{const ts=c.kantoTypes(id)||[];return ts.some(x=>good.has(x))?(ts.some(x=>bad.has(x))?1:2):0};
+     let best=null;for(let st=Math.min(7,s.stage);st>=0;st--){if(st===s.stage&&s.stage>=8)continue;let w=[];try{w=[...new Set(c.wildAvailability(st).available||[])]}catch{}
+      const ids=w.filter(id=>score(id)>0);if(ids.length&&(!best||ids.length>best.ids.length||st>best.st))best={st,ids};if(best&&best.st===st&&ids.length>=2)break}
+     window.__robotWant=best?.ids||[];window.__robotArea=best&&best.st!==s.stage?best.st:(s.stage>=8?7:null);
+     return {foe:o?.name||o?.id,foeTypes,good:[...good],area:window.__robotArea,want:window.__robotWant}});
+    report.lastPlan=plan;
     if(lv.min<lv.cap||lv.size<6){await page.evaluate(()=>{window.__robotStuck=true});grindLeft=Math.max(grindLeft,3)}
     else if(lossesHere>=12){report.stuck={stage:s.stage,trainer:s.trainer,opponent:opp?.name||opp?.id,attempts:attemptsHere,losses:lossesHere,atCap:true};await shot('travado-'+key.replace(':','-'));break}
    }
@@ -164,7 +181,13 @@ const log=(...a)=>console.log('[robo]',...a);
    // new species) before trying the same opponent again.
    const wantWild=grindLeft>0||(s.team.length<3&&Math.random()<.35);
    if(wantWild){
-    const w=await page.evaluate(()=>{const r=window.__core.startWildEncounter(window.__core.readCampaign(),Math.random,null,null);return r?.ok!==false});
+    const w=await page.evaluate(()=>{const c=window.__core,s=c.readCampaign();const area=window.__robotArea;
+     let r=Number.isInteger(area)&&area!==s.stage?c.startWildEncounter(s,Math.random,area,null):c.startWildEncounter(s,Math.random,null,null);
+     if(r?.ok===false&&Number.isInteger(area))r=c.startWildEncounter(c.readCampaign(),Math.random,null,null);return r?.ok!==false});
+    if(w)await page.evaluate(()=>{// Put a captured advantage Pokémon from the PC into the team (replaces the lowest level non-advantage one).
+     const c=window.__core,s=c.readCampaign(),want=window.__robotWant||[];const bi=s.box.findIndex(m=>want.includes(m.id));if(bi<0||s.team.length<6)return;
+     const lv=m=>m.progression?.level||5;let ti=-1;s.team.forEach((m,i)=>{if(want.includes(m.id))return;if(ti<0||lv(m)<lv(s.team[ti]))ti=i});
+     if(ti>=0&&ti!==(s.active||0)){try{c.swapPokemon(s,ti,bi);window.__robotSwaps=(window.__robotSwaps||0)+1}catch{}}});
     if(w){attemptsHere++;const grinding=grindLeft>0;await battle(true);if(grinding){report.grindBattles++;grindLeft--}if(!grindLeft)await page.evaluate(()=>{window.__robotStuck=false});continue}
     grindLeft=0;
    }
@@ -204,6 +227,7 @@ function markdown(r){
   `- **FPS na luta:** média ${r.fps.avg??'-'}, mínimo ${r.fps.min??'-'} (${r.fps.samples} amostras)`,
   r.badgeTimeline.length?'- **Insígnias:** '+r.badgeTimeline.map(b=>`#${b.badges} em ${b.minutes} min/${b.battles} lutas`).join(' · '):'- **Insígnias:** nenhuma ainda',
   r.errorStacks?.length?'- **Pilha dos erros:**\n'+r.errorStacks.map(x=>'  - `'+x.replace(/\n/g,' ⏎ ').slice(0,600)+'`').join('\n'):'',
+  r.lastPlan?`- **Estratégia ao travar:** contra ${r.lastPlan.foe} (${(r.lastPlan.foeTypes||[]).join('/')}) → capturar ${(r.lastPlan.want||[]).join(', ')||'—'} na área ${r.lastPlan.area??'atual'}`:'',
   r.stuck?`- **Travou:** etapa ${r.stuck.stage}, treinador ${r.stuck.trainer} (${r.stuck.opponent}) depois de ${r.stuck.attempts} tentativas e ${r.stuck.losses} derrotas`:'- **Travou:** não',
   r.errors.length?'- **Erros:**\n'+r.errors.map(e=>`  - ${e.count}× ${e.msg}`).join('\n'):'- **Erros:** nenhum',
   r.screenshots.length?'- **Prints:** '+r.screenshots.join(', '):'',''].join('\n');
