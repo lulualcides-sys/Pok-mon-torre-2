@@ -511,7 +511,7 @@ await fs.writeFile(path.join(artDest,'PROVENANCE.json'),JSON.stringify(artProven
 // Installed at the exact paths the native client already loads; SHA-256
 // checked against alpha0773-arenas/PROVENANCE.json. 0.76.2 has no gym arenas.
 let gymArenas=0;
-if(baseAlpha==='0.77.3'){
+if(baseAlpha==='0.77.3'||baseAlpha==='1.4.1'){
  const arenaSource='tools/pokearena/alpha0773-arenas';
  const arenaProvenance=JSON.parse(await read(path.join(arenaSource,'PROVENANCE.json')));
  const arenaFiles=Object.entries(arenaProvenance.files||{});
