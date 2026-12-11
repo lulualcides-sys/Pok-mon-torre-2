@@ -21,13 +21,17 @@ const clampIv=v=>Math.max(0,Math.min(31,Math.floor(Number(v))));
 const up=v=>String(v||'').toUpperCase();
 // --- 5. Potencial -------------------------------------------------------------
 export const POTENTIAL_STATS=Object.freeze([['hp','HP'],['atk','ATK'],['def','DEF']]);
-export function potentialOf(member){
- const p=member?.potential;
- if(p&&[p.hp,p.atk,p.def].every(Number.isFinite))return {hp:clampIv(p.hp),atk:clampIv(p.atk),def:clampIv(p.def)};
- const seed=String(member?.uid||member?.id||'x');
- return {hp:hash(seed+':hp')%32,atk:hash(seed+':atk')%32,def:hash(seed+':def')%32};
-}
 export function potentialStars(p){const t=p.hp+p.atk+p.def;return t>=84?5:t>=66?4:t>=46?3:t>=26?2:1}
+export function potentialOf(member){
+ const p=member?.potential,seed=String(member?.uid||member?.id||'x');
+ const base=p&&[p.hp,p.atk,p.def].every(Number.isFinite)?{hp:clampIv(p.hp),atk:clampIv(p.atk),def:clampIv(p.def)}:
+  {hp:hash(seed+':hp')%32,atk:hash(seed+':atk')%32,def:hash(seed+':def')%32};
+ // Owner 2026-11-24: a shiny always has at least 4 stars. Each point is
+ // lifted to 22–31 (deterministic per Pokémon), so the total is at least 66.
+ if(member?.shiny===true&&potentialStars(base)<4)
+  for(const k of ['hp','atk','def'])base[k]=Math.max(base[k],22+hash(seed+':shiny-'+k)%10);
+ return base;
+}
 // FireRed-style judge words (the IV judge in the Battle Frontier/Tower).
 export function potentialGrade(v){return v>=31?'Perfeito':v>=26?'Fantástico':v>=21?'Muito bom':v>=16?'Bom':v>=11?'Razoável':'Fraco'}
 export function potentialTotalWord(p){const s=potentialStars(p);return ['','Comum','Promissor','Acima da média','Excelente','Lendário'][s]}
@@ -69,10 +73,12 @@ export const HIDDEN_ABILITIES=Object.freeze({
 });
 export const HIDDEN_CHANCE=5; // percent
 export function hiddenAbilityOf(member){
- if(member?.hiddenAbility===null)return null;
  if(HIDDEN_ABILITIES[member?.hiddenAbility])return member.hiddenAbility;
- const seed=String(member?.uid||'');if(!seed)return null;
- if(hash(seed+':ha')%100>=HIDDEN_CHANCE)return null;
+ // Owner 2026-11-24: a shiny always has a hidden ability.
+ const shiny=member?.shiny===true;
+ if(member?.hiddenAbility===null&&!shiny)return null;
+ const seed=String(member?.uid||(shiny?member?.id:'')||'');if(!seed)return null;
+ if(!shiny&&hash(seed+':ha')%100>=HIDDEN_CHANCE)return null;
  const keys=Object.keys(HIDDEN_ABILITIES);return keys[hash(seed+':hak')%keys.length];
 }
 // --- 1. Equipamentos ---------------------------------------------------------
@@ -102,7 +108,7 @@ export const HELD_ITEMS=Object.freeze({
  luckyegg:{name:'Ovo da Sorte',desc:'+50% de EXP'},
  expshare:{name:'Compartilhar EXP',desc:'+25% de EXP'},
  soothebell:{name:'Sino Calmante',desc:'+10% de EXP (a campanha não tem amizade)'},
- machobrace:{name:'Bracelete Macho',desc:'Ganha +1 de potencial a cada vitória (até 31)'},
+ machobrace:{name:'Bracelete Macho',desc:'Ganha +1 de potencial a cada vitória (até 31). Cada Pokémon só usa uma vez; ao retirar, é consumido.'},
  amuletcoin:{name:'Moeda Amuleto',desc:'Dobra o dinheiro das lutas contra treinadores'},
  everstone:{name:'Pedra Eterna',desc:'Impede a evolução enquanto estiver equipada'},
  cleansetag:{name:'Amuleto Purificador',desc:'Pokémon selvagens aparecem 2 níveis abaixo'},
@@ -130,8 +136,12 @@ export function itemForType(type){
 // Leaders: the item of the gym's type on the FIRST win (stage index).
 export const LEADER_ITEMS=Object.freeze(['hardstone','mysticwater','magnet','miracleseed','poisonbarb',
  'twistedspoon','charcoal','softsand','nevermeltice','blackbelt','spelltag','dragonfang','silkscarf']);
-export const EVENT_ITEMS=Object.freeze({e1:'sharpbeak',e2:'mysticwater',e3:'metalcoat',e4:'blackbelt',e5:'blackglasses',e6:'dragonfang',
- k1:'smokeball',k2:'amuletcoin',k3:'cleansetag',k4:'kingsrock',k5:'choiceband'});
+// Owner 2026-11-24: every 3x3/Rocket challenge gives a battle item on its
+// (single) win; better items on later maps.
+export const EVENT_ITEMS=Object.freeze({e1:'sharpbeak',e7:'silverpowder',k1:'smokeball',
+ e2:'whiteherb',e8:'seaincense',e3:'metalcoat',e9:'quickclaw',k2:'amuletcoin',
+ e10:'thickclub',e11:'mentalherb',k3:'cleansetag',e12:'blackglasses',e13:'focusband',k4:'kingsrock',
+ e5:'brightpowder',e14:'scopelens',e6:'dragonscale',e15:'leftovers',k5:'choiceband'});
 export const WILD_ITEM_CHANCE=.05;
 // Wild win: small chance of the item of the wild Pokémon's first type.
 export function wildItemRoll(types,random=Math.random){
@@ -139,7 +149,21 @@ export function wildItemRoll(types,random=Math.random){
  if(!(Number.isFinite(r)&&r>=0&&r<WILD_ITEM_CHANCE))return null;
  return itemForType(list(types)[0]);
 }
-export const HOW_TO_GET='Ganhe itens vencendo líderes e eventos 3x3 pela 1ª vez, com 5% de chance em lutas selvagens e na Loja de pontos.';
+export const HOW_TO_GET='Itens de batalha vêm de líderes, desafios 3x3/Rocket, missões da cidade ou Item surpresa. O Bracelete Macho só vem no Item surpresa e é consumido ao retirar. Toque num item para ver de onde ele vem.';
+// Owner 2026-11-24: each battle item is obtained ONCE per journey, from one
+// specific source. Items already owned (old saves) count as obtained.
+export function heldObtained(s){
+ const got=new Set(list(s?.heldObtained));
+ for(const [k,n] of Object.entries(s?.inventory?.held||{}))if(n>0)got.add(k);
+ for(const m of [...list(s?.team),...list(s?.box)])if(m?.heldItem)got.add(m.heldItem);
+ return got;
+}
+export function giveHeldOnce(state,key){
+ if(!HELD_ITEMS[key])return {state,given:false};
+ const got=heldObtained(state);if(got.has(key))return {state,given:false};
+ const next=giveItem(state,key);next.heldObtained=[...new Set([...list(state?.heldObtained),key])];
+ return {state:next,given:true};
+}
 export function heldItemOf(member){return HELD_ITEMS[member?.heldItem]?member.heldItem:null}
 export function itemDesc(key){const it=HELD_ITEMS[key];return !it?'':it.type?'+10% de dano com golpes do tipo '+it.type:it.desc}
 const holds=(member,key)=>heldItemOf(member)===key&&(!HELD_ITEMS[key].only||HELD_ITEMS[key].only.includes(member?.id));
@@ -150,7 +174,11 @@ export function equipItem(state,uid,key){
  const held={...(next.inventory?.held||{})};
  if(key&&!HELD_ITEMS[key])return null;
  if(key&&!(held[key]>0))return null;
- if(m.heldItem&&HELD_ITEMS[m.heldItem])held[m.heldItem]=(held[m.heldItem]||0)+1;
+ if(key==='machobrace'&&m.machobraceUsed)return null;
+ if(m.heldItem&&HELD_ITEMS[m.heldItem]){
+  if(m.heldItem==='machobrace')m.machobraceUsed=true;
+  else held[m.heldItem]=(held[m.heldItem]||0)+1;
+ }
  if(key){held[key]--;if(!held[key])delete held[key]}
  m.heldItem=key||null;
  next.inventory={...next.inventory,held};
@@ -205,6 +233,49 @@ export function rivalsOf(id){
 export const RIVAL_BONUS=1.10;
 export function partyHasRivalry(party){
  return list(party?.friend).some(a=>list(party?.foes).some(b=>areRivals(a?.id,b?.id)));
+}
+// --- Índice de força total (0–100), somente informativo ----------------------
+// Normaliza atributos da espécie, nível e bônus efetivos em condições neutras.
+// Bônus situacionais são ponderados como expectativa; itens de EXP/economia não
+// aumentam força de combate. Não altera dano, HP nem regras das batalhas.
+const POWER_ABILITY=Object.freeze({
+ furia:1.035,casca:1.10,vigor:1.08,foco:1.05,sorte:1.10,
+ chama:1.025,torrente:1.025,crescimento:1.025,enxame:1.025,
+ gordura:1.08,levitacao:1.06,coragem:1.035,forca:1.15,
+ robustez:1.035,afobacao:1.10,fogointerior:1.07,
+ absorvevolt:1.04,absorveagua:1.04,pressao:1.025,intimidacao:1.05,
+ clorofila:1.025,nadorapido:1.025,veuareia:1.025,corpogelo:1.02,
+ rivalidade:1.025
+});
+const POWER_ITEM=Object.freeze({
+ choiceband:1.15,upgrade:1.12,lightball:1.40,thickclub:1.40,
+ luckypunch:1.30,stick:1.30,deepseatooth:1.40,deepseascale:1.10,
+ souldew:1.15,brightpowder:1.10,laxincense:1.05,metalpowder:1.10,
+ quickclaw:1.07,scopelens:1.05,kingsrock:1.025,focusband:1.02,
+ leftovers:1.04,shellbell:1.04,seaincense:1.025,dragonscale:1.025
+});
+const clampPower=(n,min,max)=>Math.max(min,Math.min(max,Number.isFinite(n)?n:min));
+export function powerRating(member,stats={}){
+ const level=clampPower(Number(stats.level??member?.progression?.level??5),1,100);
+ const hp=clampPower(Number(stats.hp)||0,0,10000)/(1+level/95);
+ const atk=clampPower(Number(stats.attack)||0,0,10000);
+ const def=clampPower(Number(stats.defense)||0,0,10000);
+ const speed=clampPower(Number(stats.speed)||0,0,10000);
+ // HP 20%, ATK 30%, DEF 25%, SPD 25%; same reference for all species.
+ const speciesScore=clampPower(hp/180*20,0,20)+
+  clampPower(atk/180*30,0,30)+clampPower(def/180*25,0,25)+
+  clampPower(speed/180*25,0,25);
+ // This is the Pokémon's intrinsic potential, not its training progress.
+ // Level is used only to normalize HP back to the species baseline above.
+ const p=potentialOf(member);
+ const potentialFactor=ivFactor(p.hp)*.20+ivFactor(p.atk)*.45+ivFactor(p.def)*.35;
+ const ha=hiddenAbilityOf(member);
+ const abilityFactor=POWER_ABILITY[ha]||1;
+ const key=heldItemOf(member),item=HELD_ITEMS[key];
+ let itemFactor=key&&item?POWER_ITEM[key]||1:1;
+ if(item?.type&&list(stats.types).map(up).includes(item.type))itemFactor=Math.max(itemFactor,1.05);
+ if(item?.only&&!item.only.includes(member?.id))itemFactor=1;
+ return Math.round(clampPower(speciesScore*potentialFactor*abilityFactor*itemFactor,0,100));
 }
 // --- Combat (pure) -------------------------------------------------------------
 // atk/def: {member, side:0|1, hpRatio, hp, hpMax, types:[...], status:bool}

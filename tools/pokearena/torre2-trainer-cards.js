@@ -9,6 +9,7 @@ import {trainerClass,drawTrainer} from './campaign-sprites.js';
 import {addFireRedNPC} from './frlg-npc.js';
 import {requestCardPortrait} from './card-portrait-cache.js';
 import {ball,drawBadgeIcon} from './campaign-art.js';
+import {originalBallSprite} from './ball-sprites.js';
 // Native Poké Arena 2D UI kit: same panels, gold buttons, Cifras font, type
 // pills and lock as the base client menus (League/Gyms). Presentation only.
 import {UI,marco,aro,rectRedondo,candado,pastillaTipo,fondoMenu} from '../ui.js';
@@ -122,6 +123,7 @@ const ITEM_SPRITES={
  shop:['torre2-art-icon-mart',null,78,null,true],
  badges:['torre2-frlg-badges',0,14]};
 export function pixelIcon(scene,layer,kind,x,y,scale=2){
+ if(kind==='masterball'){const img=originalBallSprite(scene,x,y,'masterball',14*scale,0);layer.add(img);img.setData('torre2-pixel-icon',kind);return img}
  const sprite=ITEM_SPRITES[kind];
  if(sprite&&scene.textures.exists(sprite[0])){
   const [key,frame,content,rect,smooth]=sprite;
@@ -491,21 +493,28 @@ export function enemyPortraitDex(scene,id){
  }catch{return null}
 }
 function portraitDex(scene,id){return enemyPortraitDex(scene,id)}
-function portrait(scene,layer,id,x,y,size=43,role='opponent'){
+function portrait(scene,layer,member,x,y,size=43,role='opponent'){
+ const who=member&&typeof member==='object'?member:{id:member};
+ const id=who.id;
  const dex=portraitDex(scene,id);
  if(!dex)return null;
- const key='torre2-portrait-'+dex;
+ // The live team panel receives the complete member record so shiny status
+ // selects the original PMD shiny portrait, not the normal-colour fallback.
+ const shinyDex=who.shiny===true&&scene.registry?.get('manifiesto')?.[dex+'-shinyt2']
+  ?dex+'-shinyt2':dex;
+ const key='torre2-portrait-'+shinyDex;
  const show=()=>{
   if(!layer.active||!scene.textures.exists(key))return;
   const image=scene.add.image(x,y,key).setDisplaySize(size,size)
    .setData(role==='team'?'torre2-team-preview-sprite':'torre2-opponent-sprite',id)
-   .setData(role==='team'?'torre2-team-preview-size':'torre2-opponent-size',size);
+   .setData(role==='team'?'torre2-team-preview-size':'torre2-opponent-size',size)
+   .setData('torre2-portrait-shiny',shinyDex!==dex);
   layer.add(image);
  };
  if(scene.textures.exists(key)){show();return key;}
  // Native on-demand PMD portraits with bounded callbacks and one
  // request per species; unavailable art cannot retry infinitely.
- requestCardPortrait(scene,key,'assets/pmd/'+dex+'/portrait.png',show);
+ requestCardPortrait(scene,key,'assets/pmd/'+shinyDex+'/portrait.png',show);
  return key;
 }
 export function trainerCardEntries(state){
@@ -573,7 +582,7 @@ function typePills(scene,layer,types,cx,y){
   text(scene,layer,x0+i*(w+gap)+w/2,y+7,t,10,UI.texto);
  });
 }
-function extrasPage(scene,state,handlers){
+export function extrasPage(scene,state,handlers){
  const layer=scene.add.container(0,0).setDepth(410);
  layer.setData('torre2-cards-extras',true);
  const shade=scene.add.graphics();
@@ -583,9 +592,11 @@ function extrasPage(scene,state,handlers){
  layer.add(scene.add.zone(320,180,640,360).setInteractive());
  text(scene,layer,320,52,'MAIS OPÇÕES',20,UI.amarillo);
  text(scene,layer,320,74,'CAMPANHA DE KANTO',10,UI.suave);
- const close=fn=>()=>{layer.destroy(true);fn?.()};
+ // Owner 2026-11-24: a screen opened from MAIS goes back to MAIS (not to the
+ // cards). The campaign scene reopens this page on its next hub render.
+ const close=(fn,back=true)=>()=>{layer.destroy(true);scene.__torre2BackToExtras=back;fn?.()};
  const actions=[
-  ['CAPTURA',handlers.capture,'capture'],['TREINO',handlers.training,'train'],
+  ['TREINO',handlers.training,'train'],
   ['VS SEEKER',handlers.rematchAtlas,'seeker'],['POKÉDEX',handlers.dex,'dex'],
   ['INSÍGNIAS',handlers.badges,'badges'],['ÁUDIO',handlers.audio,'audio'],
   ['TELA CHEIA',()=>{if(scene.scale.isFullscreen)scene.scale.stopFullscreen();
@@ -598,7 +609,7 @@ function extrasPage(scene,state,handlers){
  actions.push(['SALVAR CÓPIA',handlers.saveExport,'bag']);
  actions.push(['RESTAURAR CÓPIA',handlers.saveImport,'bag']);
  actions.push(['RANKING',handlers.ranking,'badges']);
- actions.push(['LENDÁRIOS',handlers.legendaries,'capture']);
+ actions.push(['LENDÁRIOS',handlers.legendaries,'masterball']);
  actions.push(['DESAFIOS',handlers.tower,'badges']);
  actions.push(['SILPH CO.',handlers.silph,'bag']);
  actions.push([handlers.lightLabel?.()||'MODO LEVE',handlers.lightMode,'fullscreen']);
@@ -612,7 +623,10 @@ function extrasPage(scene,state,handlers){
  actions.forEach(([name,fn,icon],i)=>{
   const x=104+(i%4)*110,y=82+Math.floor(i/4)*34;
   const keepOpen=name==='TELA CHEIA'||name==='MAPA DE KANTO'||name==='SALVAR CÓPIA';
-  control(scene,layer,x,y,104,30,name,keepOpen?(()=>{if(name!=='SALVAR CÓPIA')layer.destroy(true);fn?.()}):close(fn),
+  // Overlays drawn over the cards (audio, install, reset) do not re-render
+  // the hub: they never mark the way back to MAIS.
+  const overlay=name==='ÁUDIO'||name==='INSTALAR APP'||name==='REINICIAR JORNADA';
+  control(scene,layer,x,y,104,30,name,keepOpen?(()=>{if(name!=='SALVAR CÓPIA')layer.destroy(true);fn?.()}):close(fn,!overlay),
    {id:'cards-extras-'+i,size:9,icon,wrap:true});
  });
  control(scene,layer,236,292,168,24,'VOLTAR',()=>layer.destroy(true),
@@ -664,7 +678,9 @@ function cityPanel(scene,layer,state,all,handlers={}){
  mapZone.on('pointerdown',(_p,_x,_y,e)=>{e?.stopPropagation?.();journeyPage(scene,state,handlers)});
  layer.add(mapZone);
  const league=state.stage>=8;
- text(scene,layer,x+108,y+18,(league?'LIGA ÍNDIGO':(spec.city||'KANTO')).toUpperCase(),12,UI.amarillo);
+ // Stage 8 before Lorelei is the Victory Road (owner 2026-11-30).
+ const victoryRoad=state.stage===8&&(state.trainer||0)<TRAINERS_PER_GYM(8);
+ estrechar(text(scene,layer,x+108,y+18,(victoryRoad?'VICTORY ROAD':league?'LIGA ÍNDIGO':(spec.city||'KANTO')).toUpperCase(),victoryRoad?10:12,UI.amarillo),78);
  text(scene,layer,x+108,y+34,(league?(spec.leader||'ELITE'):'LÍDER '+(spec.leader||'')).toUpperCase(),9,UI.suave);
  if(spec.type){
   const g=scene.add.graphics();layer.add(g);pastillaTipo(g,x+82,y+44,spec.type,52,11);
@@ -689,9 +705,9 @@ function cityPanel(scene,layer,state,all,handlers={}){
   const g=scene.add.graphics();layer.add(g);
   if(active){rectRedondo(g,x+5,ry-1,w-10,23,UI.oro,4,.28);aro(g,x+5,ry-1,w-10,23,UI.oro,4,.9);}
   rectRedondo(g,x+8,ry,21,21,UI.contorno,4);rectRedondo(g,x+9,ry+1,19,19,0x0c1844,3);
-  if(!m){ball(g,x+18,ry+10,4);g.setAlpha(.45);continue;}
+  if(!m){g.setAlpha(.45);const b=pixelIcon(scene,layer,'team',x+18,ry+10,1);b?.setAlpha?.(.55);b?.setData?.('torre2-empty-slot-ball',i);continue;}
   ball(g,x+18,ry+10,4);
-  portrait(scene,layer,m.id,x+18,ry+10,21,'team');
+  portrait(scene,layer,m,x+18,ry+10,21,'team');
   const lv=m.progression?.level??m.level??'?';
   text(scene,layer,x+34,ry+6,String(m.id).replace(/-/g,' ').toUpperCase(),8,UI.texto).setOrigin(0,.5);
   text(scene,layer,x+w-9,ry+6,'NV '+lv,8,UI.suave).setOrigin(1,.5);
@@ -850,7 +866,7 @@ function cardsPage(scene,state,handlers){
     slot=>scenicDiorama(scene,slot,x+8,y+28,iw,ih,state.stage,page));
    const rg=scene.add.graphics();layer.add(rg);aro(rg,x+7,y+27,iw+2,ih+2,gymView?UI.oro:UI.panelBorde,6);
    const title=state.stage>=12?'DESAFIO FINAL':gymView?'GINÁSIO DE '+city.toUpperCase():
-    narrow?(state.stage>=8?'LIGA ÍNDIGO':city.toUpperCase()):'JORNADA EM KANTO';
+    narrow?(state.stage===8&&(state.trainer||0)<TRAINERS_PER_GYM(8)?'VICTORY ROAD':state.stage>=8?'LIGA ÍNDIGO':city.toUpperCase()):'JORNADA EM KANTO';
    estrechar(text(scene,layer,x+pw/2,y+14,title,11,UI.amarillo),pw-12);
    if(!gymView){
     const open=scene.add.zone(x+8+iw/2,y+28+ih/2,iw,ih).setInteractive({useHandCursor:true})
@@ -931,13 +947,16 @@ function cardsPage(scene,state,handlers){
  ];
  bottom.forEach(([label,fn,icon],i)=>control(scene,layer,8+i*84,324,80,30,label,fn,
   {size:10,id:'cards-'+i,icon}));
- control(scene,layer,344,324,70,30,'MAIS',()=>extrasPage(scene,state,handlers),
+ control(scene,layer,418,324,70,30,'MAIS',()=>extrasPage(scene,state,handlers),
   {id:'cards-more',size:10,icon:'more'});
+ // Owner 2026-11-24: tall-grass capture lives on the bar, not inside MAIS.
+ control(scene,layer,344,324,70,30,'CAPTURA',()=>handlers.capture?.(),
+  {id:'cards-capture',size:10,icon:'capture'});
  const cta=current.leader?(state.stage>=8?'▶ DESAFIAR':'▶ DESAFIAR LÍDER'):'▶ BATALHAR';
  // Regular trainers: one tap to fight. Leaders: preview with their line first.
- const primary=control(scene,layer,422,320,210,36,cta,
+ const primary=control(scene,layer,492,320,140,36,cta,
   current.leader?()=>detailPage(scene,state,handlers,current):()=>handlers.battle?.(),
-  {gold:true,id:'cards-open-current',size:14});
+  {gold:true,id:'cards-open-current',size:current.leader?11:13});
  primary.setData('torre2-card-primary',current.index);
  scene.__torre2CardUI={stage:state.stage,mode:'cards',total:all.length,
   page,section:sections[page].kind,active:current.index,

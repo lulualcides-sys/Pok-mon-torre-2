@@ -16,6 +16,7 @@ on:
       - 'tools/pokearena/torre2-gen3-status.js'
       - 'tools/pokearena/batch24/runtime.js'
       - 'tools/pokearena/torre2-campaign-core.js'
+      - 'tools/pokearena/torre2-route-data.js'
       - 'tools/pokearena/torre2-pokedex-window.mjs'
       - 'tools/pokearena/torre2-native-arena-preview.mjs'
       - 'tools/pokearena/torre2-trainer-cards.js'
@@ -44,6 +45,7 @@ on:
       - 'tools/pokearena/torre2-npc-quests.js'
       - 'tools/pokearena/torre2-battle-speed.js'
       - 'tools/pokearena/torre2-world.js'
+      - 'tools/pokearena/torre2-arena-follow.js'
       - 'tools/pokearena/torre2-dex-filter.js'
       - 'tools/pokearena/torre2-capture-mechanics.js'
       - 'tools/pokearena/torre2-multiplayer-core.js'
@@ -91,6 +93,7 @@ on:
       - 'tools/pokearena/torre2-gen3-status.js'
       - 'tools/pokearena/batch24/runtime.js'
       - 'tools/pokearena/torre2-campaign-core.js'
+      - 'tools/pokearena/torre2-route-data.js'
       - 'tools/pokearena/torre2-pokedex-window.mjs'
       - 'tools/pokearena/torre2-native-arena-preview.mjs'
       - 'tools/pokearena/torre2-trainer-cards.js'
@@ -119,6 +122,7 @@ on:
       - 'tools/pokearena/torre2-npc-quests.js'
       - 'tools/pokearena/torre2-battle-speed.js'
       - 'tools/pokearena/torre2-world.js'
+      - 'tools/pokearena/torre2-arena-follow.js'
       - 'tools/pokearena/torre2-dex-filter.js'
       - 'tools/pokearena/torre2-capture-mechanics.js'
       - 'tools/pokearena/torre2-multiplayer-core.js'
@@ -324,8 +328,11 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: _site/
       - id: deploy
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
       - name: Release URL
         run: echo "Published Alpha 1.4.1 at ${{ steps.deploy.outputs.page_url }}"

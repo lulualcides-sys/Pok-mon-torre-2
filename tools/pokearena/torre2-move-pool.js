@@ -907,14 +907,36 @@ function meaningfulDefaultUltimate(member,chosen,available){
   result[3]=proposed.id;
  return result;
 }
+const isStruggleMove=move=>/(^|-)struggle($|-)/.test(canonicalMoveKey(
+ typeof move==='string'?move:(move?.torre2IntroSource||move?.nombre||move?.id)));
 export function defaultLoadout(member){
  const available=availableMoves(member),byId=new Map(available.map(m=>[m.id,m]));
  if(member.id==='mewtwo')return ['bonemerang','bone-club','tri-attack','pay-day'];
  const level=member.progression?.level??5;
+ // Crobat must never inherit Struggle from Zubat/Golbat saves or tutorial
+ // fallbacks. This species-specific rule runs BEFORE the generic Lv5 intro.
+ if(norm(member.id)==='crobat'){
+  const safe=available.filter(m=>!isStruggleMove(m));
+  const preferred=['gust','bite','crunch'].map(key=>
+   safe.find(m=>m.id===key||canonicalMoveKey(m.nombre)===key)?.id||null);
+  return uniqueCampaignSlots(preferred,safe,member);
+ }
  if(level>=5&&level<KANTO_INTRO.tutorialUntil){
   // The three keys and Lv8 ULT are real editor options. They cannot be
   // accidentally replaced by the full-power attack used by their renderer.
   return SLOTS.map(slot=>available.find(m=>m.torre2IntroSlot===slot)?.id||null);
+ }
+ // Crobat has its own campaign preset. Never fall back to the stale
+ // Golbat/Zubat "Power Struggle" entry when its evolution kit is incomplete.
+ // Use only moves already present in this campaign library; native VFX remain
+ // untouched and this branch is never used by Arena, League or VS.
+ if(member.id==='crobat'){
+  const pool=available.filter(m=>canonicalMoveKey(m.nombre)!=='power-struggle'&&
+   canonicalMoveKey(m.id)!=='power-struggle');
+  const preferred=['gust','bite','crunch'].map(key=>
+   pool.find(m=>m.id===key||canonicalMoveKey(m.nombre)===key)?.id||null);
+  return uniqueCampaignSlots(
+   meaningfulDefaultUltimate(member,preferred,pool),pool,member);
  }
  const plan=earlyKantoSlotPlan(member.id)||nativeKantoEvolutionPlan(member.id)||kanto151SlotPlan(member.id)||
   // The native client has no per-species role plan for this Gen V family.
@@ -1001,13 +1023,33 @@ export function defaultLoadout(member){
    reserved[1]='ancient-power';
   return uniqueCampaignSlots(meaningfulDefaultUltimate(member,reserved,available),available,member);
  }
- const {def}=buscar(member.id),slots=['lmb','rmb','q','e'];
- const ids=slots.map(slot=>canonicalMoveKey(def.kit[slot]?.nombre));
- return uniqueCampaignSlots(meaningfulDefaultUltimate(member,ids.map((id,i)=>available.find(m=>m.id===id)?.id||available[i]?.id).filter(Boolean).slice(0,4),available),available,member);
+ const {def,etapa}=buscar(member.id),activeStage=etapaDe(def,etapa);
+ const slots=['lmb','rmb','q','e'];
+ // Generic evolved forms (including Crobat) must seed the campaign loadout
+ // from the ACTIVE evolution kit, not the base species' first-stage kit.
+ // Otherwise the evolved form can inherit a single base move (e.g. Power
+ // Struggle) after member.moves is intentionally cleared on evolution.
+ const ids=slots.map(slot=>canonicalMoveKey(activeStage?.kit?.[slot]?.nombre));
+ return uniqueCampaignSlots(meaningfulDefaultUltimate(member,
+  ids.map((id,i)=>available.find(m=>m.id===id)?.id||available[i]?.id)
+   .filter(Boolean).slice(0,4),available),available,member);
 }
 export function selectedMoves(member){
  const available=availableMoves(member),valid=new Set(available.map(x=>x.id));
  const level=member.progression?.level??5;
+ // Replace the complete stale Crobat set if ANY saved slot is Struggle,
+ // regardless of its translated display name or whether its ID is in pool.
+ if(norm(member.id)==='crobat'){
+  const safe=available.filter(m=>!isStruggleMove(m));
+  const safeIds=new Set(safe.map(m=>m.id));
+  const legacy=(member.moves||[]).some(id=>
+   isStruggleMove(available.find(m=>m.id===id)||id));
+  const validCurrent=member.moves?.length===4&&!legacy&&
+   member.moves.every(id=>safeIds.has(id));
+  const chosen=validCurrent?member.moves:defaultLoadout(member);
+  return uniqueCampaignSlots(chosen.filter(id=>safeIds.has(id)).slice(0,4),
+   safe,member).filter(Boolean);
+ }
  // Old saved slots can contain an originally equipped high-power move whose
  // real unlock gate was unavailable at Lv5. Render the SAME safe 3 moves
  // shown in the campaign menu without erasing the player's saved loadout.
@@ -1159,13 +1201,14 @@ export function balanceCampaignLeechSeed(move){
   dur:Math.max(0,Math.min(KANTO_CAMPAIGN_LEECH_SEED.dur,Number(drain.dur)||0)),
   cura:Math.max(0,Math.min(KANTO_CAMPAIGN_LEECH_SEED.cura,Number(drain.cura)||0))}};
 }
-// Campaign-only cooldown override. The source native move and Arena/VS
-// retain their original cooldown; only the isolated campaign copy changes.
+// Campaign-only cooldown override: only Supersonic and Hypnosis use 15s.
+// All other moves keep their previous cooldown; native Arena/VS values are untouched.
 export const KANTO_CAMPAIGN_QUICK_COOLDOWNS=Object.freeze({
  'charge-beam':1.5,
- sleep:2.5,
- 'sleep-powder':2.5,
- supersonic:5,
+ sleep:15,
+ 'sleep-powder':15,
+ supersonic:15,
+ 'confuse-ray':15,
  'seismic-toss':4,
  'egg-bomb':4,
  hex:6.5,
@@ -1173,7 +1216,7 @@ export const KANTO_CAMPAIGN_QUICK_COOLDOWNS=Object.freeze({
  thunderbolt:2,
  // Owner request 2026-11-21, campaign only (Arena/VS keep native values).
  gust:1.2,
- hypnosis:3.5,
+ hypnosis:15,
  'cross-poison':5
 });
 export function balanceCampaignQuickCooldown(move){

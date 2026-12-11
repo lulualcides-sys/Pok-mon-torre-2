@@ -20,7 +20,7 @@ import {towerRun,towerFloor,towerToken,towerCheckHeal,resolveTowerFloor} from '.
 import {EVENTS_3X3,ALL_EVENTS,eventStatus,eventTeam,playerTrio,eventToken,resolveEventResult,eventPokemonRoll} from './battle-events.js';
 import {timeOfDay,filterByTime} from './world.js';
 import {cleanRules,eligibleIndices,playerLevelFor,buildOpponents,customState,customToken,resolveCustomResult} from './custom-battles.js';
-import {HELD_ITEMS,LEADER_ITEMS,EVENT_ITEMS,wildItemRoll,giveItem,expFactor,blocksEvolution,moneyFactor,wildLevelShift,escapesWildLoss,machoBraceGrowth} from './individuality.js';
+import {HELD_ITEMS,LEADER_ITEMS,EVENT_ITEMS,giveHeldOnce,giveItem,expFactor,blocksEvolution,moneyFactor,wildLevelShift,escapesWildLoss,machoBraceGrowth} from './individuality.js';
 
 // Persistent normal Kanto campaign. No temporary preview slots or save switches.
 export const SAVE_KEY='pokemon-torre-2-kanto-campaign-v1';
@@ -108,6 +108,8 @@ export const KANTO_DEX=Object.freeze('Bulbasaur,Ivysaur,Venusaur,Charmander,Char
 // Stage indexes stay stable for existing saves. 13 early route trainers,
 // gradually more towards Giovanni, a real Victory Road, then direct Elite
 // Four and Champion battles rather than dozens of identical boss rematches.
+// Stage 8: 17 Victory Road trainers BEFORE the League; the League itself
+// (owner 2026-11-30) is only Lorelei, Bruno, Agatha, Lance and the Champion.
 export const TRAINERS_PER_GYM=stage=>stage<8?13+stage*2:stage===8?17:0;
 
 // NPC species follow the same Kanto level thresholds as player evolutions.
@@ -670,13 +672,30 @@ function commitBattleOutcome(state,produce){
  Object.assign(state,next);
  return outcome;
 }
+// Owner 2026-11-30: the Elite Four works like FireRed. The League run starts
+// with Lorelei (stage 8 leader) and goes to the Champion; inside it there is
+// no Pokémon Center, Mart, tall grass or side battles — only bag medicine —,
+// wins do not heal, and ANY loss sends the player back to Lorelei.
+export const LEAGUE_STAGE=8;
+export function isLeagueFight(s){const st=Number(s?.stage);return !s?.champion&&(st>LEAGUE_STAGE||(st===LEAGUE_STAGE&&Number(s?.trainer)>=TRAINERS_PER_GYM(LEAGUE_STAGE)))}
+export function inLeague(s){return s?.leagueRun===true&&!s?.champion}
+export const LEAGUE_LOCKED='Dentro da Liga não há Centro Pokémon, loja nem grama alta: use as poções da bolsa.';
 export function resolveBattle(s,won,random=Math.random){
  const opponent=currentOpponent(s);
  if(!opponent)throw new Error('No battle pending');
  return commitBattleOutcome(s,next=>{
+  const league=isLeagueFight(next);
   if(!won){
    next.losses++;next.team[next.active].hp=Math.min(next.team[next.active].hp??100,35);
    next.pendingCapture=null;
+   if(league){
+    // Whiteout: back to the start of the League, team healed (FireRed).
+    next.stage=LEAGUE_STAGE;next.trainer=TRAINERS_PER_GYM(LEAGUE_STAGE);next.leagueRun=false;
+    next.team=next.team.map(m=>({...m,hp:100,status:null,confusion:null}));
+    next.leagueResets=(Number(next.leagueResets)||0)+1;
+    next.lastMessage='Derrota contra '+opponent.name+' na Liga! Você volta para o começo da Liga (Lorelei). A equipe foi curada.';
+    return {won:false,message:next.lastMessage,evolutions:[],leagueReset:true};
+   }
    next.lastMessage='Derrota contra '+opponent.name+'. Cure a equipe e tente novamente.';
    return {won:false,message:next.lastMessage,evolutions:[]};
   }
@@ -686,7 +705,8 @@ export function resolveBattle(s,won,random=Math.random){
   const reward=xpRewardFor(next.stage,TRAINERS_PER_GYM(next.stage),opponent.leader?'leader':'trainer');
   const shared=awardSharedTeamExperience(next,reward,{kind:'trainer'});
   const growth=shared.gains.find(g=>g.index===next.active);
-  member.hp=100;
+  // Inside the League a win does not heal (FireRed).
+  if(!league)member.hp=100;
   next.wins++;rechargeRematches(next);
   // Amulet Coin anywhere in the team doubles the prize money.
   next.money=(next.money??1400)+(opponent.leader?1200:opponent.kind==='rival'?460:opponent.kind==='rocket'?360:180+next.stage*60)*moneyFactor(next.team);
@@ -699,11 +719,12 @@ export function resolveBattle(s,won,random=Math.random){
    if(freshBadge)awards.push(STAGES[next.stage].badge);
    // Held item of the gym's type, first win only (individuality.js).
    if(freshBadge&&LEADER_ITEMS[next.stage]){
-    next.inventory=giveItem(next,LEADER_ITEMS[next.stage]).inventory;next.lastHeldReward=LEADER_ITEMS[next.stage]}
+    const g=giveHeldOnce(next,LEADER_ITEMS[next.stage]);if(g.given){next.inventory=g.state.inventory;next.heldObtained=g.state.heldObtained;next.lastHeldReward=LEADER_ITEMS[next.stage]}}
    const tm=grantGymTM(next,next.stage);
    next.lastRewardTM=tm.added?tm.item.name:null;
    next.stage++;next.trainer=0;next.capturesInStage=0;next.wildEncountersStage=0;next.pendingWild=null;
-   if(next.stage>=STAGES.length)next.champion=true;
+   if(next.stage>=STAGES.length){next.champion=true;next.leagueRun=false}
+   else if(league)next.leagueRun=true;
   }else next.trainer++;
   next.lastMessage='Vitória! +'+reward+' EXP para toda a equipe ('+
    shared.totalRecipients+' Pokémon). '+(next.lastRewardTM?'Recebeu '+next.lastRewardTM+'. ':'')+(next.lastHeldReward?'Item de batalha: '+HELD_ITEMS[next.lastHeldReward].name+'. ':'')+(shared.evolutions.length?
@@ -752,10 +773,13 @@ export function attemptCapture(s,random=Math.random,ball='pokeball',options={}){
   next.dexSeen=[...(s.dexSeen||[])];next.dexCaught=[...(s.dexCaught||[])];
   next.dexShinySeen=[...(s.dexShinySeen||[])];
   next.dexShinyCaught=[...(s.dexShinyCaught||[])];
+  const newDex=!(s.dexCaught||[]).includes(candidate.id);
   recordCaught(next,candidate.id);
   if(member.shiny)recordShiny(next,candidate.id,true);
   const destination=next.team.length<6?'Equipe':'PC';
   if(destination==='Equipe')next.team.push(member);else next.box.push(member);
+  // Capture result screen on the map (owner 2026-11-24): shown once.
+  next.lastCapture={uid:member.uid,id:candidate.id,where:destination==='Equipe'?'team':'box',newDex,shiny:member.shiny===true,ball,chance:Math.round(outcome.chance*100)};
   // Secret title "Captura Perfeita": the player's Pokémon took no damage.
   if(options.playerUntouched===true)next.secretFlags={...(s.secretFlags||{}),cleanCatch:true};
   next.lastMessage=candidate.id+' capturado! '+destination+
@@ -767,7 +791,7 @@ export function attemptCapture(s,random=Math.random,ball='pokeball',options={}){
  s.inventory[ball]--;
  s.lastMessage=next.lastMessage;
  if(!outcome.caught)return {ok:false,reason:s.lastMessage,...outcome};
- s.pendingWild=null;
+ s.pendingWild=null;s.lastCapture=next.lastCapture;
  if(next.secretFlags)s.secretFlags=next.secretFlags;
  recordCaught(s,candidate.id);
  if(member.shiny){
@@ -802,7 +826,15 @@ export function selectTeamMember(s,index){
  s.active=index;
  return true;
 }
+// Battles against TRAINERS only (owner 2026-11-24: the Trainer Card must not
+// count wild Pokémon). Wild results are kept apart since this version; older
+// saves have no split yet, so they keep their previous totals.
+export function trainerRecord(s){
+ const w=Number(s?.wins)||0,l=Number(s?.losses)||0;
+ return {wins:Math.max(0,w-(Number(s?.wildWins)||0)),losses:Math.max(0,l-(Number(s?.wildLosses)||0))};
+}
 export function healTeam(s){
+ if(inLeague(s)){s.lastMessage=LEAGUE_LOCKED;return false}
  // A denied save must never make the team appear cured in the live session.
  // Persist the complete treatment first, preserving member references on success.
  const nextTeam=s.team.map(member=>({...member,hp:100,status:null,confusion:null}));
@@ -836,6 +868,7 @@ export function kantoTypes(id){
 // weather: optional route weather key (route-weather.js). It only changes how
 // often each species of THIS route's table appears; null/clear = uniform.
 export function startWildEncounter(s,random=Math.random,areaStage=null,weather=null,phase=timeOfDay()){
+ if(inLeague(s))return {ok:false,reason:LEAGUE_LOCKED};
  if(s.pendingCapture)return {ok:false,reason:'Resolva a captura pendente primeiro.'};
  const revisit=Number.isInteger(areaStage)&&areaStage!==s.stage;
  if(revisit&&!(areaStage>=0&&areaStage<GYMS.length&&(areaStage<s.stage||s.champion)))
@@ -931,6 +964,7 @@ export function startLegendaryEncounter(s,id,random=Math.random){
 // VS Seeker rematch): stage, trainer ladder and badges never change. Winning
 // gives the journey's single Master Ball.
 export function startSilphBattle(s){
+ if(inLeague(s))return {ok:false,reason:'Dentro da Liga só dá para seguir para o próximo desafio.'};
  const st=silphStatus(s);
  if(st.state!=='available')return {ok:false,reason:st.reason};
  if(!ensureConsciousActive(s))return {ok:false,reason:'Sua equipe desmaiou. Recupere-a no Centro Pokémon.'};
@@ -1002,8 +1036,10 @@ export function resolveTowerBattle(s,token,won){
 // Eventos 3x3 (battle-events.js): separate battles, the ladder never moves.
 export function eventSpeciesOk(id){return supportedKanto.has(id)}
 export function startEventBattle(s,id){
+ if(inLeague(s))return {ok:false,reason:'Dentro da Liga só dá para seguir para o próximo desafio.'};
  const ev=ALL_EVENTS.find(e=>e.id===id);
  const st=eventStatus(s,ev);if(st.state==='locked')return {ok:false,reason:st.reason};
+ if(st.state==='won')return {ok:false,reason:'Você já venceu este desafio.'};
  const trio=playerTrio(s.team);
  if(trio.length<3)return {ok:false,reason:'Você precisa de 3 Pokémon com HP na equipe. Cure-os no Centro Pokémon.'};
  const team=eventTeam(ev,currentLevelCap(Math.min(s.stage,STAGES.length-1))).filter(m=>eventSpeciesOk(m.id));
@@ -1028,7 +1064,7 @@ export function resolveEventBattle(s,token,won,random=Math.random){
   }else next.losses++;
   const r=resolveEventResult(next,id,!!won);
   Object.assign(next,r.state);next.eventPending=null;next.lastHeldReward=null;
-  if(r.first&&EVENT_ITEMS[id]){next.inventory=giveItem(next,EVENT_ITEMS[id]).inventory;next.lastHeldReward=EVENT_ITEMS[id]}
+  if(r.first&&EVENT_ITEMS[id]){const g=giveHeldOnce(next,EVENT_ITEMS[id]);if(g.given){next.inventory=g.state.inventory;next.heldObtained=g.state.heldObtained;next.lastHeldReward=EVENT_ITEMS[id]}}
   // 5% per win: one of the challenger's Pokémon joins (team, or PC if full).
   let gift=null;next.lastEventPokemon=null;
   const species=won?eventPokemonRoll(ALL_EVENTS.find(e=>e.id===id),random):null;
@@ -1052,6 +1088,7 @@ export function resolveEventBattle(s,token,won,random=Math.random){
 // friendly battles; the campaign team's HP/status is never changed.
 export function customSpeciesPool(){return [...supportedKanto].map(id=>({id,types:kantoTypes(id)}))}
 export function startCustomBattle(s,mode='single',random=Math.random){
+ if(inLeague(s))return {ok:false,reason:'Dentro da Liga só dá para seguir para o próximo desafio.'};
  const c=customState(s),run=mode==='series'?c.run:null;
  if(mode==='series'&&!run)return {ok:false,reason:'Nenhum desafio em andamento.'};
  const rules=cleanRules(run?.rules||c.rules);
@@ -1097,7 +1134,7 @@ export function resolveWildBattle(s,won,random=Math.random){
   const wild=next.pendingWild;
   next.pendingWild=null;
   if(!won){
-   next.losses++;
+   next.losses++;next.wildLosses=(Number(next.wildLosses)||0)+1;
    // Smoke Ball: the player runs away unhurt.
    const smoke=escapesWildLoss(next.team[next.active]);
    if(!smoke)next.team[next.active].hp=Math.min(next.team[next.active].hp??100,50);
@@ -1108,22 +1145,23 @@ export function resolveWildBattle(s,won,random=Math.random){
   const shared=awardSharedTeamExperience(next,
    xpRewardFor(next.stage,TRAINERS_PER_GYM(next.stage),'wild'),{kind:'wild'});
   const growth=shared.gains.find(g=>g.index===next.active);
-  next.wins++;rechargeRematches(next);
+  next.wins++;next.wildWins=(Number(next.wildWins)||0)+1;rechargeRematches(next);
   next.pendingCapture=null;
   if(wild.legendary){
    next.legendaryDefeated=markLegendaryDefeated(next,wild.id);
    next.lastMessage=wild.id+' desmaiou e foi embora. '+(next.champion?'Ele volta depois de mais algumas vitórias.':'Ele volta depois que você zerar a Liga.');
   }else
   next.lastMessage=wild.id+' selvagem foi derrotado. Para capturar, lance uma Pokébola antes do nocaute.';
-  // Small chance (5%) of the held item of the wild Pokémon's type.
-  next.lastHeldReward=wildItemRoll(kantoTypes(wild.id),random);
-  if(next.lastHeldReward){next.inventory=giveItem(next,next.lastHeldReward).inventory;
-   next.lastMessage+=' Ele deixou cair: '+HELD_ITEMS[next.lastHeldReward].name+'!'}
+  // Owner 2026-11-24: battle items come only from their one specific
+  // source (leader, 3x3/Rocket challenge or city mission), never from wild
+  // drops.
+  next.lastHeldReward=null;
   return {won:true,message:next.lastMessage,growth,
    sharedExp:shared.gains,evolutions:shared.evolutions};
  });
 }
 export function purchaseItem(s,itemId){
+ if(inLeague(s))return {ok:false,reason:LEAGUE_LOCKED};
  const item=MART_ITEMS.find(i=>i.id===itemId&&martItemUnlocked(s,i));
  if(!item)return {ok:false,reason:'Item não está disponível nesta cidade.'};
  if(!Number.isFinite(s.money)||s.money<item.price)return {ok:false,reason:'Poké Dollars insuficientes.'};
@@ -1214,6 +1252,7 @@ export function rematchOpponent(s,index,mapStage=s.stage){
  return {...foe,level,id:trainerSpeciesForLevel(foe.id,level),mapStage:stage};
 }
 export function startRematch(s,index,mapStage=s.stage){
+ if(inLeague(s))return {ok:false,reason:'Dentro da Liga só dá para seguir para o próximo desafio.'};
  const opponent=rematchOpponent(s,index,mapStage);
  if(!opponent)return {ok:false,reason:'Este treinador ainda não tem revanche disponível.'};
  // Reserve the VS Seeker ticket only after the pending fight is durable.
