@@ -25,7 +25,7 @@ const versionFile=path.join(root,'version.json');
 const version=JSON.parse(await read(versionFile));
 // Audited base clients this publisher accepts (docs/PORTA-ALPHA-0762.md and
 // docs/PORTA-ALPHA-0773.md). Anything else is refused.
-const BASES={'src-5bf1a1a788':'0.76.2','src-712ba03dbb':'0.77.3'};
+const BASES={'src-5bf1a1a788':'0.76.2','src-712ba03dbb':'0.77.3','src-a460d10e1e':'1.4.1'};
 const baseAlpha=BASES[version.src];
 must(baseAlpha&&/^src-[a-f0-9]{10}$/.test(version.modules||''),
  'not an audited 0.76.2/0.77.3 site');
@@ -309,7 +309,8 @@ fighter=fighter.replace(spriteGraphicsAnchor,spriteGraphicsAnchor+branchSpriteSy
 // Preload genuine installed sprites for Magby and Tyrogue alternatives before
 // their Phaser EVO callback; never switch sprites post-hit or affect online.
 const combat=await read(path.join(original,'escenas/combate.js'));
-const nativeSpriteLoad='soltarPMD(this,m,dexs);';
+// 1.4.1 also preloads the fishing pool (peces) in the same call.
+const nativeSpriteLoad=combat.includes('soltarPMD(this,m,new Set([...dexs,...Object.keys(peces)]));')?'soltarPMD(this,m,new Set([...dexs,...Object.keys(peces)]));':'soltarPMD(this,m,dexs);';
 exactly(combat,nativeSpriteLoad,'native fighter sprite preload');
 const branchPreload='if(!d.torre2&&d.modo!=="online")for(const [baby,stages] of '+
  '[["0240",["0126","0467"]],["0236",["0107","0106","0237"]],["0123",["0212"]]])'+

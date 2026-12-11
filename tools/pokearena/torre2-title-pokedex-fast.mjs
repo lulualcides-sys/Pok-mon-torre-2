@@ -62,7 +62,8 @@ export function removeUpdatesTitleButton(original){
   'const verNovedades=this.verNovedades=()=>{}','title UPDATES shortcut');
   // Owner request 2026-11-19: no "STREAMER MODE" toggle on the title. A
  // device that had it ON is switched back OFF so nothing stays hidden.
- source=replaceOnce(source,'this.esquinaMisiones();this.esquinaStreamer();',
+ // 1.4.1 no longer has the streamer corner toggle at all.
+ if(source.includes('esquinaStreamer()'))source=replaceOnce(source,'this.esquinaMisiones();this.esquinaStreamer();',
   'this.esquinaMisiones();if(streamerActivo()){activarStreamer(false);refrescarMusica()}','title STREAMER MODE button');
  return source;
 }
