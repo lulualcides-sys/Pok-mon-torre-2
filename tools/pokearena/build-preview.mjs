@@ -1472,6 +1472,21 @@ await fs.appendFile(fighterPath,
 // Optional OFF-by-default solo AUTO toggle: use the original CPU brain
 // only for the real player's existing controller, never touching save data,
 // attack timings, approved VFX, online matches or PvP.
+// 1.4.1: Survivors is a fully local native minigame (no network calls); the
+// owner asked for it. Offer it in PLAY and return there instead of the
+// removed online "eventos" menu.
+{
+ const tf=path.join(dest,clientSource,'escenas/titulo.js');
+ let t=await fs.readFile(tf,'utf8');
+ if(t.includes('abrirSurvivors(){')){
+  const a='{id:"arena",txt:"ARENA",escena:"preparar",ico:"espadas"},';
+  const v='volver:{menu:"eventos",local:true}';
+  if(t.split(a).length!==2||t.split(v).length!==2)throw new Error('Survivors offline anchors not found exactly once');
+  t=t.replace(a,a+'{id:"survivors",txt:"SURVIVORS",ico:"llama"},').replace(v,'volver:{menu:"jugar",local:true}');
+  await fs.writeFile(tf,t);
+  console.log('T2_141_SURVIVORS_OFFLINE');
+ }
+}
 for(const [filename,klass] of [['escenas/combate.js','Combate'],['escenas/batalla.js','Batalla']]){
  const entry=path.join(dest,clientSource,filename),text=await fs.readFile(entry,'utf8');
  if(!text.includes('class '+klass+' extends ')||!text.includes('create(){')||
