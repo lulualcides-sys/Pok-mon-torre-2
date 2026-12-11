@@ -244,7 +244,9 @@ const moveGuards=[
  ['if(!this.img)this.img=this.e.add.image(x,y,clave,fr).setDepth(1500.5);',
   'if(!this.img||!this.img.scene)this.img=this.e.add.image(x,y,clave,fr).setDepth(1500.5);','energy ball image']
 ];
-for(const [from,,label] of moveGuards)exactly(nativeSkills,from,label+' guard');
+// 1.4.1 rewrote the energy-ball renderer (no lazily created image), so that
+// guard has nothing to protect there; the other two still apply exactly.
+for(const [from,,label] of moveGuards){if(baseAlpha==='1.4.1'&&label==='energy ball image'&&!nativeSkills.includes(from))continue;exactly(nativeSkills,from,label+' guard');}
 let guardedSkills=nativeSkills;for(const [from,to] of moveGuards)guardedSkills=guardedSkills.replace(from,to);
 const skillUpdate=guardedSkills.replace(fxImport,fxImport+wobbuffetImport)
  .replace(fxSpread,'const FORMAS={...TORRE2_FORMS,...TORRE2_WOBBUFFET_FORMS,')
