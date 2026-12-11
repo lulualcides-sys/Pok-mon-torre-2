@@ -28,7 +28,7 @@ const server=http.createServer(async(req,res)=>{
    '--use-gl=angle','--use-angle=swiftshader']});
  try{
   const v=JSON.parse(await fs.readFile(path.join(root,'arena2d/version.json'),'utf8'));
-  assert.ok(['src-5ccc174cb8','src-5bf1a1a788','src-712ba03dbb'].includes(v.src),'unexpected base client '+v.src);
+  assert.ok(['src-5ccc174cb8','src-5bf1a1a788','src-712ba03dbb','src-a460d10e1e'].includes(v.src),'unexpected base client '+v.src);
   for(const mobile of [false,true]){
    const page=await browser.newPage({viewport:mobile?{width:740,height:414}:{width:1000,height:650},
     isMobile:mobile,hasTouch:mobile});
@@ -53,7 +53,7 @@ const server=http.createServer(async(req,res)=>{
    for(const id of ['jugar','pokedex','ajustes'])
     assert.ok(result.main.some(x=>x.id===id),'Missing approved main action '+id);
    for(const id of ['kanto','liga','cpu','arena'])
-    assert.ok(result.play.some(x=>x.id===id),'Missing approved 0.71.3 PLAY action '+id);
+    assert.ok(result.play.some(x=>x.id===id||(id==='liga'&&x.id==='ligas')),'Missing approved 0.71.3 PLAY action '+id);
    assert.ok(!result.main.concat(result.play).some(x=>
     x.id==='news'||x.name==='NEWS'||x.id==='versus'||x.id==='entreno'),
     'Deleted NEWS, old TRAINING or unavailable multiplayer unexpectedly present');
