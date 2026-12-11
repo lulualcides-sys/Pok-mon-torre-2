@@ -26,7 +26,7 @@ const versionFile=path.join(root,'version.json');
 const version=JSON.parse(await read(versionFile));
 // Audited base clients this publisher accepts (docs/PORTA-ALPHA-0762.md and
 // docs/PORTA-ALPHA-0773.md). Anything else is refused.
-const BASES={'src-5bf1a1a788':'0.76.2','src-712ba03dbb':'0.77.3'};
+const BASES={'src-5bf1a1a788':'0.76.2','src-712ba03dbb':'0.77.3','src-a460d10e1e':'1.4.1'};
 const baseAlpha=BASES[version.src];
 must(baseAlpha&&/^src-[a-f0-9]{10}$/.test(version.modules||''),
  'not an audited 0.76.2/0.77.3 site');
@@ -244,7 +244,9 @@ const moveGuards=[
  ['if(!this.img)this.img=this.e.add.image(x,y,clave,fr).setDepth(1500.5);',
   'if(!this.img||!this.img.scene)this.img=this.e.add.image(x,y,clave,fr).setDepth(1500.5);','energy ball image']
 ];
-for(const [from,,label] of moveGuards)exactly(nativeSkills,from,label+' guard');
+// 1.4.1 rewrote the energy-ball renderer (no lazily created image), so that
+// guard has nothing to protect there; the other two still apply exactly.
+for(const [from,,label] of moveGuards){if(baseAlpha==='1.4.1'&&label==='energy ball image'&&!nativeSkills.includes(from))continue;exactly(nativeSkills,from,label+' guard');}
 let guardedSkills=nativeSkills;for(const [from,to] of moveGuards)guardedSkills=guardedSkills.replace(from,to);
 const skillUpdate=guardedSkills.replace(fxImport,fxImport+wobbuffetImport)
  .replace(fxSpread,'const FORMAS={...TORRE2_FORMS,...TORRE2_WOBBUFFET_FORMS,')
@@ -326,7 +328,8 @@ fighter=fighter.replace(spriteGraphicsAnchor,spriteGraphicsAnchor+branchSpriteSy
 // Preload genuine installed sprites for Magby and Tyrogue alternatives before
 // their Phaser EVO callback; never switch sprites post-hit or affect online.
 const combat=await read(path.join(original,'escenas/combate.js'));
-const nativeSpriteLoad='soltarPMD(this,m,dexs);';
+// 1.4.1 also preloads the fishing pool (peces) in the same call.
+const nativeSpriteLoad=combat.includes('soltarPMD(this,m,new Set([...dexs,...Object.keys(peces)]));')?'soltarPMD(this,m,new Set([...dexs,...Object.keys(peces)]));':'soltarPMD(this,m,dexs);';
 exactly(combat,nativeSpriteLoad,'native fighter sprite preload');
 // Campaign shiny Pokémon (owner 2026-11-24): also preload the original shiny
 // sheet (NNNN-shinyt2) of every shiny party member / wild Pokémon.

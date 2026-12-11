@@ -31,6 +31,11 @@ if(magmar.evoluciones?.some(e=>Number(e.dex)===467))
  assert.ok(stages.some(e=>Number(e.dex)===467),'Magmortar exists but Magby cannot evolve twice');
 assert.deepEqual(eevee.evoluciones.slice(0,3).map(e=>e.nombre.toLowerCase()),
  ['vaporeon','jolteon','flareon'],'Do not overwrite native P2 Eevee evolution kits');
+// Alpha 1.4.1 ships Tyrogue natively: the native kit wins (owner decision
+// 2026-12-11) and stays read-only, so only the added-root checks are skipped.
+const tyrogueNative=!!tyrogue&&!Object.keys(tyrogue).some(k=>k.startsWith('torre2'));
+if(tyrogueNative)assert.ok(tyrogue.kit?.lmb?.forma,'Native Tyrogue must keep its executable kit');
+else{
 assert.ok(tyrogue?.torre2Johto100,'Tyrogue must be a playable Johto root');
 assert.deepEqual(tyrogue.evoluciones.map(e=>e.nombre),
  ['HITMONCHAN','HITMONLEE','HITMONTOP'],
@@ -48,6 +53,7 @@ for(const evolution of tyrogue.evoluciones){
    'The copied Tyrogue final form must remain able to attack');
  }
 }
+}
 for(const [id,p] of [['togepi',togepi],['togetic',togetic]]){
  assert.ok(p?.torre2Johto100,id+' must use the added Johto legal kit');
  const kit=p.kit||{},slots=['lmb','rmb','q','e'];
@@ -57,9 +63,10 @@ for(const [id,p] of [['togepi',togepi],['togetic',togetic]]){
  assert.ok(attacks.some(s=>Number(kit[s]?.dano)>0),id+' has no damaging moves');
 }
 const combat=fs.readFileSync(path.join(root,modules,'escenas/combate.js'),'utf8');
-assert.ok(/dexs\.has\("0133"\)/.test(combat)||/ids\.includes\("eevee"\)/.test(combat),
+assert.ok(/dexs\.has\("0133"\)/.test(combat)||/ids\.includes\("eevee"\)/.test(combat)||/\]\.includes\("eevee"\)\)for\(const dex of \["0196","0197"\]\)/.test(combat),
  'Eevee Johto preloading must use either official source Dex or legacy roster ID');
-assert.match(combat,/soltarPMD\(this,m,dexs\)/,
+// 1.4.1 also preloads the fishing pool in the same native call.
+assert.match(combat,/soltarPMD\(this,m,(dexs|new Set\(\[\.\.\.dexs,\.\.\.Object\.keys\(peces\)\]\))\)/,
  'Original combat sprite preloading must remain native and alive');
 assert.match(combat,/dex of \["0196","0197"\]/,'Espeon/Umbreon animations unavailable at evolution');
 assert.match(combat,/d\.modo!=="online"/,'Never change online native battle preloading');
