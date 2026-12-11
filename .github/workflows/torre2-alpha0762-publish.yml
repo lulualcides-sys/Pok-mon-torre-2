@@ -148,9 +148,9 @@ permissions:
 # Rollback: the 0.76.2 build stays in release torre2-audited-site-alpha0762
 # (run 44451995630, commit 6caf532, restore-audited-alpha0762.sh).
 env:
-  TORRE2_ALPHA141_RUN: '44740488716'
-  TORRE2_ALPHA141_COMMIT: 'a604fa1427b3e2e6f0d5b5f9c485ca5f0e29ac67'
-  TORRE2_ALPHA141_DIGEST: 'sha256:5c2cc6ffe849cb4392e70a50cb38a522cd1342b0bbba674fc75bf793f7e18fa7'
+  TORRE2_ALPHA141_RUN: '48705081437'
+  TORRE2_ALPHA141_COMMIT: 'b6be7bed3637f60b5f05ff8b6714ad2b505e5fc0'
+  TORRE2_ALPHA141_DIGEST: 'sha256:610f39888cf50921fb06a76629e7098f82414b4d908fde20952323ffcc860967'
 
 jobs:
   qa:
