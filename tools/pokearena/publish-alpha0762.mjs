@@ -532,6 +532,45 @@ if(baseAlpha==='0.77.3'||baseAlpha==='1.4.1'){
  exactly(viva,'cinnabar:{activa:false,','Cinnabar live-arena flag');
  await fs.writeFile(vivaFile,viva.replace('cinnabar:{activa:false,','cinnabar:{activa:true,'));
 }
+// Owner 2026-12-11: no login anywhere. On 1.4.1 the native GYMS mode asks
+// the P2 server for a ticket and shows "LOG IN TO PLAY THE GYMS"; use the
+// native local-progress path (the one DEBUG already uses) instead, saved on
+// this device. Survivors Pokémon unlock by playing Survivors itself.
+if(baseAlpha==='1.4.1'){
+ const gymFile=path.join(dest,'gimnasios.js');
+ let gym=await read(gymFile);
+ for(const [from,to,label] of [
+  ['const faltaParaGym=()=>DEBUG||red.ficha?null:SIN_CUENTA_GYM','const faltaParaGym=()=>null','gym login gate'],
+  ['if(!red.ficha)return DEBUG?Promise.resolve(null):Promise.reject(new Error(SIN_CUENTA_GYM));','if(!red.ficha)return Promise.resolve(null);','gym start ticket'],
+  ['if(!t){if(!DEBUG)return{guardado:Promise.resolve({ok:false,motivo:SIN_CUENTA_GYM})};','if(!t){','gym local victory']
+ ]){exactly(gym,from,label);gym=gym.replace(from,to);}
+ await fs.writeFile(gymFile,gym);
+ // League/challenges: same native local path as TODO_LOCAL. Victories still
+ // go to the native local progress (p.vencidos), which unlocks Pokémon.
+ const ligaFile=path.join(dest,'liga.js');
+ let liga=await read(ligaFile);
+ for(const [from,to,label] of [
+  ['async function ticketPelea(clave,t,datos,guardar2=true){if(!red.ficha){if(TODO_LOCAL)return null;','async function ticketPelea(clave,t,datos,guardar2=true){if(!red.ficha){return null;','league ticket login'],
+  ['const faltaParaOnline=()=>TODO_LOCAL||red.ficha?null:SIN_CUENTA;','const faltaParaOnline=()=>null;','league login gate']
+ ]){exactly(liga,from,label);liga=liga.replace(from,to);}
+ await fs.writeFile(ligaFile,liga);
+ const svFile=path.join(dest,'escenas/survivors.js');
+ const sv=await read(svFile);
+ const svAnchor='this.resultado={tiempo:this.tiempoPartida(),nivel:this.nivel,kos:this.kills,jefes:this.jefes.derrotados};';
+ exactly(sv,svAnchor,'Survivors result');
+ await fs.writeFile(svFile,sv.replace(svAnchor,svAnchor+'try{const k="torre2-survivors-progress",o=JSON.parse(localStorage.getItem(k)||"{}"),r=this.resultado;localStorage.setItem(k,JSON.stringify({tempo:Math.max(o.tempo||0,r.tiempo||0),kos:(o.kos||0)+(r.kos||0),chefes:Math.max(o.chefes||0,r.jefes||0)}))}catch{}'));
+ const tFile=path.join(dest,'escenas/titulo.js');
+ let ti=await read(tFile);
+ const puede='puede:id=>SURVIVORS_POKEMON.includes(id)&&desbloqueado(id)';
+ exactly(ti,puede,'Survivors unlock rule');
+ // Starters open; Pichu: survive 3 min; Staryu: 300 K.O. in total;
+ // Zeraora: defeat a Survivors boss. Native League unlocks still count.
+ ti=ti.replace(puede,'puede:id=>SURVIVORS_POKEMON.includes(id)&&(desbloqueado(id)||(()=>{let o={};try{o=JSON.parse(localStorage.getItem("torre2-survivors-progress")||"{}")}catch{}return ["charmander","squirtle","bulbasaur"].includes(id)||id==="pichu"&&(o.tempo||0)>=180||id==="staryu"&&(o.kos||0)>=300||id==="zeraora"&&(o.chefes||0)>=1})())');
+ const svTitle='titulo:()=>"SURVIVORS  ·  CHOOSE POKÉMON"';
+ exactly(ti,svTitle,'Survivors chooser title');
+ ti=ti.replace(svTitle,'titulo:()=>"SURVIVORS · PICHU: 3 MIN · STARYU: 300 K.O. · ZERAORA: 1 BOSS"');
+ await fs.writeFile(tFile,ti);
+}
 // CC0 campaign music (campaign-music/PROVENANCE.json), verified by SHA-256.
 const musicSource='tools/pokearena/campaign-music';
 const musicProvenance=JSON.parse(await read(path.join(musicSource,'PROVENANCE.json')));
