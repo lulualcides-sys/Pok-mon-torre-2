@@ -40,7 +40,8 @@ export function patchGreninjaAspectSource(source){
   'five skins visible with no Discord dependency');
  // Leave the original navy Froakie selected by default rather than silently
  // forcing the first unlocked variant on existing users without preferences.
- s=replaceOnce(s,
+ // 1.4.1: elegida() already returns null (native default) without a saved choice.
+ if(!s.includes('const elegida=(t,p)=>!p?null:'))s=replaceOnce(s,
   'const p=preferencias()[id];return p==="normal"?null:t.includes(p)?p:t[0]',
   'const p=preferencias()[id];return p==="normal"||id==="froakie"&&p==null?null:t.includes(p)?p:t[0]',
   'preserve native default and existing saved selections');
@@ -92,6 +93,9 @@ export function patchGreninjaModernSelection(source){
 }
 
 export function patchGreninjaSelectionSource(source,alpha=null){
+ // 1.4.1 rebuilt the skin picker; Torre 2 does not unlock store skins, so the
+ // old Greninja popup tweak is not applied (native picker kept as is).
+ if(alpha==='1.4.1')return source;
  if(['0.71.3','0.76.2','0.77.3'].includes(alpha))return patchGreninjaModernSelection(source);
  if(typeof source!=='string')throw TypeError('Missing native selection scene');
  let s=source;
@@ -178,7 +182,7 @@ export async function installGreninjaVariants(dest,clientSource){
   const filenameFull=path.join(dest,clientSource,filename);
   const original=await fs.readFile(filenameFull,'utf8');
   const patched=patcher(original,officialAlpha);
-  if(original===patched)throw Error('Greninja patch did not modify '+filename);
+  if(original===patched){if(officialAlpha==='1.4.1'&&filename==='escenas/seleccion.js')return;throw Error('Greninja patch did not modify '+filename)}
   await fs.writeFile(filenameFull,patched);
  };
  await edit('aspectos.js',patchGreninjaAspectSource);

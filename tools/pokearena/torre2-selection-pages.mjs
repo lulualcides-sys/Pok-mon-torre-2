@@ -23,10 +23,18 @@ export function paginateSelectionSource(source){
  // rosters. Keep the native grid; only unlock offline roster, allow a single
  // deliberate tap and lazy-load portraits of Torre 2 species on visible rows.
  if(source.includes('const REJ=medidasRejilla(')){
+  // 1.4.1: the lock moved to cerrado(id) and the tap handler also checks encargo.
+  if(source.includes('cerrado(id){return this.encargo?')){
+   once('this.modo==="ranked"?!desbloqueadoRanked(id):!desbloqueado(id)}',
+    'this.modo==="ranked"?!desbloqueadoRanked(id):false}');
+   once('if(esTactil()&&this.paso<2&&!yaFoco&&!this.encargo){this.foco=i;sfx("seleccion");this.refrescar();return}this.elegir(i)',
+    'if(!this.encargo&&this.paso<2)this.foco=i;else if(esTactil()&&this.paso<2&&!yaFoco){this.foco=i;sfx("seleccion");this.refrescar();return}this.elegir(i)');
+  }else{
   once('this.modo==="ranked"?!desbloqueadoRanked(p.id):!desbloqueado(p.id);',
    'this.modo==="ranked"?!desbloqueadoRanked(p.id):false;');
   once('if(esTactil()&&this.paso<2&&!yaFoco){this.foco=i;sfx("seleccion");this.refrescar();return}this.elegir(i)',
    'if(this.paso<2)this.foco=i;this.elegir(i)');
+  }
   const visible='torre2LoadVisiblePortraits(){'+
    'this.__torre2PortraitQueued??=new Set();const first=this.desl?.primera??0;'+
    'for(const c of this.casillas??[]){if(c.fila<first||c.fila>=first+FILAS)continue;'+

@@ -80,7 +80,7 @@ const {installJohtoSpriteCollabAssets}=await import('./install-johto-sprites.mjs
 await installJohtoSpriteCollabAssets(dest);
 // Alpha 0.76.2 new native species: their base-client packs answer HTTP 403;
 // install the same credited SpriteCollab art (additive, never overwrites).
-if(JSON.parse(await fs.readFile(path.join(dest,'version.json'),'utf8')).officialAlpha==='0.76.2'||JSON.parse(await fs.readFile(path.join(dest,'version.json'),'utf8')).officialAlpha==='0.77.3'){
+if(JSON.parse(await fs.readFile(path.join(dest,'version.json'),'utf8')).officialAlpha==='0.76.2'||JSON.parse(await fs.readFile(path.join(dest,'version.json'),'utf8')).officialAlpha==='0.77.3'||JSON.parse(await fs.readFile(path.join(dest,'version.json'),'utf8')).officialAlpha==='1.4.1'){
  const {installAlpha0762SpeciesSprites}=await import('./install-alpha0762-species-sprites.mjs');
  console.log('Alpha 0.76.2 species sprites',JSON.stringify(await installAlpha0762SpeciesSprites(dest)));
 }
@@ -161,7 +161,7 @@ if(!clientSource)throw Error('Original Phaser source directory missing');
  catch(error){if(error?.code!=='ENOENT')throw error;}
  if(nativePack){
   const captureVersion=JSON.parse(await fs.readFile(path.join(dest,'version.json'),'utf8'));
-  if(['0.70.0','0.71.3','0.76.2','0.77.3'].includes(captureVersion.officialAlpha)){
+  if(['0.70.0','0.71.3','0.76.2','0.77.3','1.4.1'].includes(captureVersion.officialAlpha)){
    // The latest official 0.70 PMD index includes 267 forms, while 19
    // costume packs are HTTP-403. This conditional is evaluated ONLY for
    // exactly that known Alpha and its original source fingerprint.
@@ -189,7 +189,7 @@ if(!clientSource)throw Error('Original Phaser source directory missing');
      throw Error('Alpha 0.70 substitute graphic provenance mismatch');
     substitutions=evidence.forms;
    }catch(e){if(e.code!=='ENOENT')throw e}
-   if(['0.71.3','0.76.2','0.77.3'].includes(captureVersion.officialAlpha)){
+   if(['0.71.3','0.76.2','0.77.3','1.4.1'].includes(captureVersion.officialAlpha)){
     try{
      const priority=JSON.parse(await fs.readFile(
       path.join(dest,'priority-licensed-pmd-report.json'),'utf8'));
@@ -208,11 +208,25 @@ if(!clientSource)throw Error('Original Phaser source directory missing');
    // 0.76.2 new species are installed loose from SpriteCollab (their base
    // packs answer 403): route exactly those 21 forms to assets/pmd.
    let looseForms=coverage.verifiedLooseForms;
-   if(['0.76.2','0.77.3'].includes(captureVersion.officialAlpha)||JSON.parse(await fs.readFile(path.join(dest,'version.json'),'utf8')).officialAlpha==='0.77.3'){
+   if(['0.76.2','0.77.3','1.4.1'].includes(captureVersion.officialAlpha)||JSON.parse(await fs.readFile(path.join(dest,'version.json'),'utf8')).officialAlpha==='0.77.3'){
     const {ALPHA0762_SPRITE_FORMS}=await import('./install-alpha0762-species-sprites.mjs');
     const index=JSON.parse(html.match(/<script[^>]*id=["']paq["'][^>]*>([\s\S]*?)<\/script>/)[1]);
     const extra=ALPHA0762_SPRITE_FORMS.map(f=>f[0]).filter(k=>!index.formas?.[k]&&!looseForms.includes(k));
     looseForms=[...looseForms,...extra];
+   }
+   // 1.4.1: new native species/forms (SpriteCollab art) and Johto species that
+   // became native are not in the audited 0.71.3 pack index: route every
+   // manifest form that is absent from the index and present as loose PNGs.
+   if(captureVersion.officialAlpha==='1.4.1'){
+    const index=JSON.parse(html.match(/<script[^>]*id=["']paq["'][^>]*>([\s\S]*?)<\/script>/)[1]);
+    const manifest141=JSON.parse(await fs.readFile(path.join(dest,'assets/pmd/manifest.json'),'utf8'));
+    const extra=[];
+    for(const k of Object.keys(manifest141)){
+     if(index.formas?.[k]||looseForms.includes(k))continue;
+     try{await fs.access(path.join(dest,'assets/pmd',k,'Idle-Anim.png'));extra.push(k)}catch{}
+    }
+    looseForms=[...looseForms,...extra];
+    console.log('T2_141_LOOSE_FORMS',extra.length);
    }
    await fs.writeFile(packFile,routeInstalledKantoLooseSprites(
     nativePack,substitutions,looseForms));
@@ -286,7 +300,7 @@ const {loadNativeSelectionPage0713}=await import('./torre2-selection-load-0713.m
 const nativeSelectionAlpha=JSON.parse(await fs.readFile(path.join(dest,'version.json'),'utf8')).officialAlpha;
 await fs.writeFile(selectionFile,loadNativeSelectionPage0713(
  paginateSelectionSource(await fs.readFile(selectionFile,'utf8')),nativeSelectionAlpha));
-if(['0.71.3','0.76.2','0.77.3'].includes(nativeSelectionAlpha))console.log('P2_ALPHA0713_NATIVE_SELECTION_PACK_PRELOAD');
+if(['0.71.3','0.76.2','0.77.3','1.4.1'].includes(nativeSelectionAlpha))console.log('P2_ALPHA0713_NATIVE_SELECTION_PACK_PRELOAD');
  // The six-player Arena uses a DIFFERENT picker (selector.js), not the
  // VS CPU selection scene above. Its old 13-column grid overflowed mobile
  // and showed missing portrait markers. Group its native ROSTER into family
@@ -585,6 +599,8 @@ patches.push(
 patches.push(
  ['escenas/titulo.js',[
   ['{id:"online",txt:"ONLINE",menu:"online",ico:"globo"},',''],
+  // 1.4.1: online leaderboards are not part of the offline fan game.
+  ['{id:"clasificaciones",txt:"LEADERBOARDS",escena:"clasificaciones",ico:"trofeo"},',''],
   ['[["tiktok",600],["youtube",578],["instagram",556],["discord",528]]','[["tiktok",600],["youtube",578],["instagram",556]]'],
   ['const halo=this.add.graphics().setDepth(999).setPosition(528,Y);halo.fillStyle(5793266,.45);halo.fillRoundedRect(-13,-13,26,26,6);this.tweens.add({targets:halo,alpha:.15,duration:700,yoyo:true,repeat:-1,ease:"Sine.easeInOut"});const flecha=this.flecha(1).setDepth(1e3).setPosition(505,Y);this.tweens.add({targets:flecha,x:509,duration:420,yoyo:true,repeat:-1,ease:"Sine.easeInOut"});const c=this.chapa(528,Y+19,"JOIN!");c.mover(-Math.round(c.w/2))',''],
   ['{id:"versus",txt:"2 PLAYERS",escena:"seleccion",datos:{previo:{modo:"versus"}},ico:"dos"},',''],
@@ -1042,8 +1058,12 @@ for(const [filename,changes] of patches){
    if(filename==='ia.js'&&from.startsWith('if(yo.puede')){
     const capability=from.includes('puedeMega')?'puedeMega':'puedeEvolucionar';
     const pattern=new RegExp('if\\s*\\(\\s*yo\\.'+capability+'\\s*&&');
+    // 1.4.1 computes both decisions once: const evo=yo.puedeEvolucionar&&...,mega=yo.puedeMega&&...
+    const modern=capability==='puedeMega'?'mega=yo.puedeMega&&!this.sinMega&&':'const evo=yo.puedeEvolucionar&&!this.sinMega,';
     if(pattern.test(body))body=body.replace(pattern,
      'if(!yo.escena.datos?.torre2&&yo.'+capability+'&&');
+    else if(body.split(modern).length===2)body=body.replace(modern,capability==='puedeMega'?
+     'mega=!yo.escena.datos?.torre2&&yo.puedeMega&&!this.sinMega&&':'const evo=!yo.escena.datos?.torre2&&yo.puedeEvolucionar&&!this.sinMega,');
     else console.warn('Native Arena AI has changed its optional '+capability+' branch');
     continue;
    }
@@ -1316,7 +1336,7 @@ for(const [filename,changes] of patches){
     continue;
    }
    // Alpha 0.76.2: re-anchor the same Torre 2 patch on the new native code.
-   if(['0.76.2','0.77.3'].includes(captureAlpha)){
+   if(['0.76.2','0.77.3','1.4.1'].includes(captureAlpha)){
     const {adaptAnchor0762}=await import('./torre2-alpha0762-anchors.mjs');
     const ported=adaptAnchor0762(filename,from,to,body);
     if(ported!==null){body=ported;continue;}
@@ -1385,7 +1405,7 @@ for(const scene of ['titulo','seleccion','preparar','pokedex']){
  const before=await fs.readFile(filename,'utf8');
  const after=skinMenuScene(before,scene,skinAlpha);
  if(before===after){
-  if(scene==='pokedex'&&['0.71.3','0.76.2','0.77.3'].includes(skinAlpha)){
+  if(scene==='pokedex'&&['0.71.3','0.76.2','0.77.3','1.4.1'].includes(skinAlpha)){
    console.log('P2_ALPHA0713_NATIVE_POKEDEX_SKIN_PRESERVED');
    continue;
   }
@@ -1476,11 +1496,11 @@ await fs.writeFile(localSelection,unblockLocalBattleStarts(selectionBefore,modVe
 const combatPreload=path.join(dest,clientSource,'escenas/combate.js');
 const oldCombat=await fs.readFile(combatPreload,'utf8');
 await fs.writeFile(combatPreload,fixNativeBattleIds0713(oldCombat,modVersion));
-if(['0.71.3','0.76.2','0.77.3'].includes(modVersion))console.log('T2_COMBAT_PRELOAD_EEVEE_IDS_REFERENCE_FIXED');
+if(['0.71.3','0.76.2','0.77.3','1.4.1'].includes(modVersion))console.log('T2_COMBAT_PRELOAD_EEVEE_IDS_REFERENCE_FIXED');
 const sourceDatos=path.join(dest,clientSource,'datos.js');
 const nativeDataSource=await fs.readFile(sourceDatos,'utf8');
 await fs.writeFile(sourceDatos,setNativeStoneEdgeCooldown0713(nativeDataSource,modVersion,3.5));
-if(['0.71.3','0.76.2','0.77.3'].includes(modVersion))console.log('T2_LOCAL_ARENA_LEAGUE_BATTLE_STARTS_AND_STONE_EDGE_3_5S');
+if(['0.71.3','0.76.2','0.77.3','1.4.1'].includes(modVersion))console.log('T2_LOCAL_ARENA_LEAGUE_BATTLE_STARTS_AND_STONE_EDGE_3_5S');
 const {paginateKantoPokedexSource}=await import('./torre2-pokedex-pages.mjs');
 const {guardNativePokedexPagination}=await import('./torre2-pokedex-final-gate-0713.mjs');
 const pokedexPath=path.join(dest,clientSource,'escenas/pokedex.js');
@@ -1495,7 +1515,7 @@ const paginatedPokedex=labelModernPokedexRoles(
  loadModernPokedexPage0713(
   paginateModernPokedex0713(verifiedDexPage,paginationAlpha),paginationAlpha),
  paginationAlpha);
-if(['0.71.3','0.76.2','0.77.3'].includes(paginationAlpha))console.log('P2_ALPHA0713_NATIVE_POKEDEX_25_CARD_PAGES');
+if(['0.71.3','0.76.2','0.77.3','1.4.1'].includes(paginationAlpha))console.log('P2_ALPHA0713_NATIVE_POKEDEX_25_CARD_PAGES');
 // Display-only adapter for native incomplete kits, including Ho-Oh,
 // Crobat and Steelix; do NOT alter a single original P2 combat slot.
 const safeSparsePokedex=`
@@ -1533,9 +1553,9 @@ const pokedexParse=(await import('node:child_process')).spawnSync(
  process.execPath,['--check',pokedexPath],{encoding:'utf8'});
 if(pokedexParse.status!==0)
  throw Error('Compiled Pokédex has invalid JavaScript syntax: '+pokedexParse.stderr);
-if(['0.71.3','0.76.2','0.77.3'].includes(paginationAlpha))
+if(['0.71.3','0.76.2','0.77.3','1.4.1'].includes(paginationAlpha))
  console.log('T2_EVOLUTION_FAMILIES_RESTORED_AND_DIRECT_LOOSE_SPRITES');
-if(['0.71.3','0.76.2','0.77.3'].includes(paginationAlpha))
+if(['0.71.3','0.76.2','0.77.3','1.4.1'].includes(paginationAlpha))
  console.log('P2_ALPHA0713_POKEDEX_INDIVIDUAL_SPECIES_AND_JOHTO_PRELOAD');
 
 // The base client already ships the five Greninja styles for Froakie,
@@ -1556,20 +1576,24 @@ const johtoSelection=await fs.readFile(johtoSelectionPath,'utf8');
 // with an affirmative offline allow for Johto and Rayquaza. Fail closed on
 // unrecognized or ambiguous upstream source.
 const candidates=[...johtoSelection.matchAll(/const bloqueado=([^;\n]{40,500});/g)];
-if(candidates.length!==1||
+// 1.4.1: the lock lives in cerrado(id) and the selection adapter already
+// opened the whole offline roster (ranked/challenge locks kept).
+const offline141=johtoSelection.includes('this.modo==="ranked"?!desbloqueadoRanked(id):false}');
+if(offline141)console.log('T2_141_OFFLINE_ROSTER_ALREADY_OPEN');
+else if(candidates.length!==1||
    !candidates[0][1].includes('desbloqueado')||
    !candidates[0][1].includes('ranked')){
  const i=johtoSelection.indexOf('bloqueado=');
  throw Error('Unrecognized upstream native selection locking rule: '+
   johtoSelection.slice(Math.max(0,i-110),i+540));
 }
-const originalExpression=candidates[0][1];
+const originalExpression=candidates[0]?.[1]??"";
 const protectedLock='const __torre2Offline=["cpu","entreno","versus"].includes(this.modo);'+
  'const __torre2IsJohto=f=>{const n=Number(f?.dex);return Number.isInteger(n)&&n>=152&&n<=251};'+
  'const __torre2Solo=__torre2Offline&&(p.id==="rayquaza"||__torre2IsJohto(p)||'+
  'p.evoluciones?.some(__torre2IsJohto)||p.torre2Johto100===true);'+
  'const bloqueado=__torre2Solo?false:('+originalExpression+');';
-await fs.writeFile(johtoSelectionPath,
+if(!offline141)await fs.writeFile(johtoSelectionPath,
  johtoSelection.replace(candidates[0][0],protectedLock));
 
 // Avoid stale attack VFX on mobile browsers and GitHub Pages caching.
@@ -1637,7 +1661,7 @@ await fs.writeFile(johtoSelectionPath,
  const finalDex=modernPokedexOrLegacy(dex,dexAlpha,
   source=>restoreNativePokedexFamilies(preloadPokedexOnePage(source)));
  if(finalDex!==dex)await fs.writeFile(dexFile,finalDex);
- console.log(['0.71.3','0.76.2','0.77.3'].includes(dexAlpha)
+ console.log(['0.71.3','0.76.2','0.77.3','1.4.1'].includes(dexAlpha)
   ?'Alpha 0.71.3: native responsive Pokedex preserved; obsolete legacy family-grid rewrite omitted'
   :'Legacy National Dex family pages and lazy portrait preload restored');
 }

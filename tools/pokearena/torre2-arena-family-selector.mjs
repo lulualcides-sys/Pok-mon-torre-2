@@ -11,7 +11,7 @@ export function adaptArenaFamilySelectorSource(source){
   if(a<0||source.indexOf(start,a+1)>=0||
    source.split('function abrirEleccion(').length!==2||
    !source.includes('class SelectorPokemon{')||
-   !source.trimEnd().endsWith(choiceBridge))
+   !(source.trimEnd().endsWith(choiceBridge)||source.trimEnd().endsWith('export{POR_FILA,SelectorPokemon,abrirEleccion,elegirVarios};')))
    throw Error('Unrecognized native 0.71 choice bridge; refusing unsafe patch');
   return source;
  }

@@ -1,0 +1,91 @@
+name: Pokémon Torre 2 — porta Alpha 1.4.1 (build + QA, sem publicar)
+# Builds the Torre 2 client on the Alpha 1.4.1 modules (authorized capture,
+# SHA pinned in data/alpha141-source-modules.json) read from the committed tarball
+# data/upstream (checksum pinned) (no request to the site),
+# with the audited 0.71.3 assets. Then visual guard, Node suite, Chromium
+# smoke and real-combat casts of the 0.76.2 and 1.4.1 new native species.
+# Never deploys to Pages: the site is only uploaded as an artifact.
+on:
+  push:
+    branches: ['port/alpha-141-**']
+  pull_request:
+    paths:
+      - 'data/alpha141-source-modules.json'
+      - 'data/upstream/**'
+      - 'tools/pokearena/**'
+      - 'tests/source-client-smoke.cjs'
+      - 'tests/alpha0762-new-species-moves-browser.cjs'
+      - '.github/workflows/pokearena-alpha141-port.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: alpha141-port-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install build dependencies
+        run: npm install --no-audit --no-fund
+      - name: Restore audited Alpha 0.71.3 source and site (assets base)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/audited/source" "$RUNNER_TEMP/audited/site"
+          bash tools/pokearena/restore-audited-alpha0713.sh source "$RUNNER_TEMP/audited/source"
+          bash tools/pokearena/restore-audited-alpha0713.sh site "$RUNNER_TEMP/audited/site"
+      - name: Restore our copy of the 1.4.1 modules (committed tarball, checksum verified)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/up141"
+          (cd data/upstream && sha256sum --check torre2-upstream-source-alpha141.tar.gz.sha256)
+          tar -xzf data/upstream/torre2-upstream-source-alpha141.tar.gz -C "$RUNNER_TEMP/up141"
+          grep -Fxq 'alpha=1.4.1' "$RUNNER_TEMP/up141/MANIFEST.txt"
+      - name: Assemble Alpha 1.4.1 capture (pinned modules from our release)
+        env:
+          TORRE2_UPSTREAM_ARCHIVE: ${{ runner.temp }}/up141
+        run: node tools/pokearena/assemble-alpha0762-capture.mjs "$RUNNER_TEMP/audited" data/alpha141-source-modules.json
+      - name: Build Torre 2 on Alpha 1.4.1 (isolated _site)
+        env:
+          TORRE2_UPSTREAM_AUDIT: '1'
+        run: node tools/pokearena/build-preview.mjs
+      - name: Visual guard and Node suite
+        run: |
+          node tools/dev/approved-visual-guard.mjs
+          npm test
+      - name: Chromium WebGL smoke (menu, Pokédex, selection, League, combat)
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: node tests/source-client-smoke.cjs
+      - name: Cast every move of the 11 new 0.76.2 species in real combat
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: node tests/alpha0762-new-species-moves-browser.cjs _site test-evidence/alpha0762
+      - name: Cast every move of the species that became native in 1.4.1
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+          TORRE2_NEW_SPECIES: abra,charcadet,combee,fletchling,gible,giratina,groudon,krabby,kyogre,misdreavus,plusle,rowlet,sobble,tyrogue,unown,wynaut,zigzagoon,grimer,staryu
+        run: node tests/alpha0762-new-species-moves-browser.cjs _site test-evidence/alpha141
+      - name: Keep built site and evidence (artifact only, never Pages)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: torre2-alpha141-port
+          path: |
+            _site/arena2d
+            test-evidence
+            site-capture/CAPTURE-REPORT.json
+            site-capture/native-0713-adapter-drift.json
+          if-no-files-found: warn
+          retention-days: 14

@@ -11,7 +11,8 @@ const root=path.resolve(process.env.PREVIEW_ROOT||'_site');
 // Alpha 0.76.2 adds 19 non-Kanto/Johto native species (Mime Jr., Porygon-Z,
 // Treecko/Chimchar/Solosis/Honedge lines, Sableye, Regice, Zeraora, Hoopa).
 const builtSrc=JSON.parse(fs.readFileSync(path.join(root,'arena2d/version.json'),'utf8')).src;
-const SPECIES=['src-5bf1a1a788','src-712ba03dbb'].includes(builtSrc)?297:278;
+// 1.4.1 adds 25 more native species (Gible, Giratina, Groudon, Kyogre, Jirachi, Plusle/Minun, ...).
+const SPECIES=builtSrc==='src-a460d10e1e'?322:['src-5bf1a1a788','src-712ba03dbb'].includes(builtSrc)?297:278;
 const types={'.html':'text/html','.js':'text/javascript','.json':'application/json',
  '.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg',
  '.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.mp3':'audio/mpeg',
@@ -112,7 +113,9 @@ const server=http.createServer(async(req,res)=>{
   assert.deepEqual([brand.width,brand.height],[240,80],
    'The approved pixel-art Pokémon Torre sprite replaces only the old menu title texture');
   assert.equal(brand.menu,'principal','Main menu unchanged');
-  const originalMenu=['jugar','pokedex','tutorial','ajustes','creditos'];
+  // 1.4.1 moved CREDITS into SETTINGS; LEADERBOARDS (online) is removed.
+  const alpha141=await page.evaluate(()=>fetch('version.json').then(r=>r.json()).then(v=>v.src==='src-a460d10e1e').catch(()=>false));
+  const originalMenu=alpha141?['jugar','pokedex','tutorial','ajustes']:['jugar','pokedex','tutorial','ajustes','creditos'];
   assert.deepEqual(brand.buttons.filter(id=>id!=='personalizar'),originalMenu,
    'Keep every approved main-menu action in its original navigation order');
   assert.equal(new Set(brand.buttons).size,brand.buttons.length,
@@ -317,7 +320,7 @@ const server=http.createServer(async(req,res)=>{
    assert.ok(visual.members.includes(dex));
    // 0.76.2 native Pokédex plays a showcase attack (atacarEnMenu) on the
    // pedestal: accept any sheet of the SAME species, never another dex.
-   if(SPECIES===297)assert.match(visual.sprite,new RegExp('^pmd-'+dex+'-[A-Za-z]+$'));
+   if(SPECIES>=297)assert.match(visual.sprite,new RegExp('^pmd-'+dex+'-[A-Za-z]+$'));
    else assert.equal(visual.sprite,'pmd-'+dex+'-Idle');
   }
   // Regression: the user's screenshots showed SPD NaN and blank moves
@@ -1312,7 +1315,8 @@ const server=http.createServer(async(req,res)=>{
     oldStillVisible,debug,beam};
   
   });
-  assert.equal(visibleSwapPokemon.texture,'pmd-'+visibleSwapPokemon.dex+'-Idle',
+  // 1.4.1 fighters may already be walking right after the swap: Idle or Walk of the SAME dex.
+  assert.match(visibleSwapPokemon.texture,new RegExp('^pmd-'+visibleSwapPokemon.dex+'-(Idle|Walk)$'),
    'The ACTUAL in-arena sprite texture must match Mewtwo numeric PMD dex');
   assert.notEqual(visibleSwapPokemon.texture,partyUi.originalTexture,
    'Switch must replace Bulbasaur sprite, not merely rename its HUD');
@@ -1326,8 +1330,9 @@ const server=http.createServer(async(req,res)=>{
     JSON.stringify(visibleSwapPokemon));
   assert.deepEqual(visibleSwapPokemon.orphans,[],
    'Orphan PMD sprite from the previous Pokémon must be destroyed');
-  assert.equal(visibleSwapPokemon.debug?.activeTexture,
-   visibleSwapPokemon.texture,'The cleaned animation matches the battle HUD');
+  // Same Pokémon (dex) as the HUD; the pose itself (Idle/Walk) may advance in 1.4.1.
+  assert.equal(String(visibleSwapPokemon.debug?.activeTexture).replace(/-(Idle|Walk)$/,''),
+   String(visibleSwapPokemon.texture).replace(/-(Idle|Walk)$/,''),'The cleaned animation matches the battle HUD');
   assert.equal(visibleSwapPokemon.beam?.phase,'release');
   assert.ok(Math.hypot(
    visibleSwapPokemon.beam.from.x-visibleSwapPokemon.beam.to.x,

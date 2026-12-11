@@ -59,6 +59,24 @@ for(const [name,info] of Object.entries(vfx.files)){
  await fs.writeFile(target,data);
 }
 
+// 1.4.1 (owner HAR 2026-12-11): open public PNG/OGG/JSON files of the new
+// version that the audited base lacks, with their SHA-256; never overwrite.
+// Encrypted .bin packs are not used: new species/forms get SpriteCollab art.
+if(pin.alpha==='1.4.1'){
+ const dir='tools/pokearena/alpha141-assets';
+ const prov=JSON.parse(await fs.readFile(path.join(dir,'PROVENANCE.json'),'utf8'));
+ for(const [rel,hash] of Object.entries(prov.files)){
+  const data=await fs.readFile(path.join(dir,rel));
+  if(sha(data)!==hash)fail('1.4.1 asset changed: '+rel);
+  const target=path.join(dest,'assets',rel);
+  try{await fs.access(target);continue}catch(e){if(e.code!=='ENOENT')throw e}
+  await fs.mkdir(path.dirname(target),{recursive:true});await fs.writeFile(target,data);
+ }
+ const {installAlpha141Sprites}=await import('./install-alpha141-sprites.mjs');
+ const r=await installAlpha141Sprites(dest);
+ if(r.missing.length)fail('SpriteCollab sem Idle para '+r.missing.join(','));
+ console.log('ALPHA141_SPRITES',JSON.stringify(r));
+}
 // 0.76.2 modules, pinned.
 const modules=Object.entries(pin.modules);
 let bytes=0;
@@ -82,7 +100,9 @@ const PAQ=/(<script type="application\/json" id="paq">)([\s\S]*?)(<\/script>)/;
 const audited=await fs.readFile(path.join(archive,'source/index.html'),'utf8');
 const paq=audited.match(PAQ)?.[2];
 if(!paq||!PAQ.test(live))fail('pack index block not found');
-await fs.writeFile(path.join(dest,'index.html'),live.replace(PAQ,(_,a,__,c)=>a+paq+c));
+// No third-party analytics/beacons in the offline fan game (1.4.1 index has them).
+const noTrackers=html=>html.replace(/<script[^>]*(?:analitica\.js|red\.pokearena2d\.com|cloudflareinsights)[^>]*>\s*<\/script>/g,'');
+await fs.writeFile(path.join(dest,'index.html'),noTrackers(live.replace(PAQ,(_,a,__,c)=>a+paq+c)));
 
 await fs.writeFile(path.join(dest,'version.json'),JSON.stringify({
  officialAlpha:pin.alpha,src:pin.src,assetAlpha:pin.assetBase.alpha,assetSrc:pin.assetBase.src,
