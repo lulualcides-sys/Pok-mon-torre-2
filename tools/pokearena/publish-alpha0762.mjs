@@ -585,7 +585,16 @@ if(baseAlpha==='1.4.1'){
  const sv=await read(svFile);
  const svAnchor='this.resultado={tiempo:this.tiempoPartida(),nivel:this.nivel,kos:this.kills,jefes:this.jefes.derrotados};';
  exactly(sv,svAnchor,'Survivors result');
- await fs.writeFile(svFile,sv.replace(svAnchor,svAnchor+'try{const k="torre2-survivors-progress",o=JSON.parse(localStorage.getItem(k)||"{}"),r=this.resultado;localStorage.setItem(k,JSON.stringify({tempo:Math.max(o.tempo||0,r.tiempo||0),kos:(o.kos||0)+(r.kos||0),chefes:Math.max(o.chefes||0,r.jefes||0)}))}catch{}'));
+ // Progress is saved live (every ~2 s) so surviving, quitting or reloading still
+ // counts; the K.O. total only adds what the live saver has not added yet.
+ const svSave='try{const k="torre2-survivors-progress",o=JSON.parse(localStorage.getItem(k)||"{}"),kk=this.kills||0,dk=Math.max(0,kk-(this._svK||0));this._svK=kk;localStorage.setItem(k,JSON.stringify({tempo:Math.max(o.tempo||0,this.tiempoPartida()||0),kos:(o.kos||0)+dk,chefes:Math.max(o.chefes||0,this.jefes?.derrotados||0)}))}catch{}';
+ const svReset='this.resultado=null;this.capaFin=null;';
+ const svUpdate='update(time,delta){if(this.cofre)this.tickCofre();';
+ exactly(sv,svReset,'Survivors run reset');
+ exactly(sv,svUpdate,'Survivors update');
+ await fs.writeFile(svFile,sv.replace(svAnchor,svAnchor+svSave)
+  .replace(svReset,svReset+'this._svK=0;this._svT=0;')
+  .replace(svUpdate,'update(time,delta){if(this.fase!=="fin"&&this.jugador&&((this._svT=(this._svT||0)+delta)>2e3)){this._svT=0;'+svSave+'}if(this.cofre)this.tickCofre();'));
  const tFile=path.join(dest,'escenas/titulo.js');
  let ti=await read(tFile);
  const puede='puede:id=>SURVIVORS_POKEMON.includes(id)&&desbloqueado(id)';
@@ -595,7 +604,7 @@ if(baseAlpha==='1.4.1'){
  ti=ti.replace(puede,'puede:id=>SURVIVORS_POKEMON.includes(id)&&(desbloqueado(id)||(()=>{let o={};try{o=JSON.parse(localStorage.getItem("torre2-survivors-progress")||"{}")}catch{}return ["charmander","squirtle","bulbasaur"].includes(id)||id==="pichu"&&(o.tempo||0)>=180||id==="staryu"&&(o.kos||0)>=300||id==="zeraora"&&(o.chefes||0)>=1})())');
  const svTitle='titulo:()=>"SURVIVORS  ·  CHOOSE POKÉMON"';
  exactly(ti,svTitle,'Survivors chooser title');
- ti=ti.replace(svTitle,'titulo:()=>"SURVIVORS · PICHU: 3 MIN · STARYU: 300 K.O. · ZERAORA: 1 BOSS"');
+ ti=ti.replace(svTitle,'titulo:()=>{let o={};try{o=JSON.parse(localStorage.getItem("torre2-survivors-progress")||"{}")}catch{}const m=Math.floor((o.tempo||0)/60),sg=String(Math.floor((o.tempo||0)%60)).padStart(2,"0");return "UNLOCK · PICHU "+m+":"+sg+"/3:00 · STARYU "+Math.min(o.kos||0,300)+"/300 K.O. · ZERAORA "+Math.min(o.chefes||0,1)+"/1 BOSS"}');
  await fs.writeFile(tFile,ti);
 }
 // CC0 campaign music (campaign-music/PROVENANCE.json), verified by SHA-256.
