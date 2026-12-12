@@ -49,6 +49,11 @@ must(Object.keys(currentManifest).length>=278&&currentManifest['0467']?.anims?.I
 // Keep the old SHA-addressed source tree as a rollback sibling.
 const overlayNames=[
  ['tools/pokearena/torre2-arena-move-policy.js','torre2/arena-move-policy.js'],
+ // Gen III lote 5 (Brick Break, Facade, Secret Power, Double-Edge): Training
+ // lab only, native P2 sheets, pending the owner's visual approval.
+ ['tools/pokearena/torre2-johto-lab-catalog.js','torre2/johto-lab-catalog.js'],
+ ['tools/pokearena/torre2-johto-lab-scene.js','torre2/johto-lab-scene.js'],
+ ['tools/pokearena/torre2-johto-lab-runtime.js','torre2/johto-lab-runtime.js'],
  ['tools/pokearena/torre2-johto-100-species.js','torre2/johto-100-species.js'],
  ['tools/pokearena/torre2-auto-battle.js','torre2/auto-battle.js'],
  ['tools/pokearena/torre2-wobbuffet-native.js','torre2/wobbuffet-native.js'],
@@ -125,7 +130,9 @@ const newModuleNames=[
  // Multiplayer by code (main menu): WebRTC link + emulated room server for
  // the base client's own 1v1 friendly match. Registered in main.js below.
  ['tools/pokearena/torre2-multiplayer-core.js','torre2/multiplayer-core.js'],
- ['tools/pokearena/torre2-multiplayer.js','torre2/multiplayer.js']
+ ['tools/pokearena/torre2-multiplayer.js','torre2/multiplayer.js'],
+ // Gen III lote 5 (Training lab only; pending the owner's visual approval).
+ ['tools/pokearena/torre2-gen3-lote5-native.js','torre2/torre2-gen3-lote5-native.js']
 ];
 const newModules=await Promise.all(newModuleNames.map(async([source,target])=>{
  const content=await read(source);
