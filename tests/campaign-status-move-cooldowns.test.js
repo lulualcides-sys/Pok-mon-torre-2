@@ -37,4 +37,5 @@ test('campaign practice ULT protection and other quick cooldowns remain intact',
  assert.equal(cooldowns['charge-beam'],1.5);
  assert.equal(cooldowns.gust,1.2);
  assert.equal(cooldowns.thunderbolt,2);
+ assert.equal(cooldowns.surf,5,'Surf must cool down for 5s in the campaign');
 });
