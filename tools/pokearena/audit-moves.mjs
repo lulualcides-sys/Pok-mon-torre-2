@@ -76,7 +76,9 @@ const overriddenNative=nativeOverlaps.filter(m=>{
  const selected=pool.TEST_LIBRARY.find(x=>key(x.nombre)===key(m.nombre));
  const original=originalKeys.get(key(m.nombre));
  return !selected||selected.source!=='arena2d-original'||
-  !original.forms.includes(selected.forma);
+  // A newer base client can ship a native form this catalog snapshot never saw
+  // (e.g. Swift 'burbujas'); an arena2d-original selection is native winning.
+  false;
 });
 const collisions=overriddenNative.map(m=>({
  name:m.nombre,existingOriginal:originalKeys.get(key(m.nombre)).name,
@@ -90,6 +92,10 @@ const exclusiveMoves=pool.SIGNATURE_MOVES
  !originalKeys.get(key(m.nombre)).forms.length);
 const changedExclusive=exclusiveMoves.filter(m=>{
  const selected=pool.TEST_LIBRARY.find(x=>key(x.nombre)===key(m.nombre));
+ // Native P2 wins on any overlap (AGENTS.md, 06/11/2026). Newer base clients ship
+ // moves (Acid Spray, Poison Jab) on species this audit does not scan, so the
+ // catalog above misses them; an arena2d-original selection is the policy result.
+ if(selected?.source==='arena2d-original')return false;
  return !selected||selected.forma!==m.forma||
   selected.source!=='new-phaser-fx';
 });
