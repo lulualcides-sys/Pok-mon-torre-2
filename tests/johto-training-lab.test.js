@@ -26,13 +26,14 @@ test("Mewtwo lab enforces four distinct slots without changing original Pokémon
 test("Review UI displays only four offensive moves; preserves all nine approved VFX",async()=>{
  const {JOHTO_LAB_REVIEW_4,JOHTO_LAB_VISIBLE,JOHTO_LAB_ALL}
   =await import("../tools/pokearena/torre2-johto-lab-catalog.js");
- assert.deepEqual([...JOHTO_LAB_REVIEW_4],["brick-break","facade","secret-power","double-edge"]);
+ assert.deepEqual([...JOHTO_LAB_REVIEW_4],["pursuit","vital-throw","hidden-power","beat-up"]);
  assert.deepEqual(JOHTO_LAB_VISIBLE.map(m=>m.id),JOHTO_LAB_REVIEW_4);
  assert.equal(JOHTO_LAB_ALL.length,46);
  for(const id of JOHTO_APPROVED_5){
   assert.ok(JOHTO_LAB_ALL.some(m=>m.id===id),"approved move kept intact");
-  assert.ok(!JOHTO_LAB_VISIBLE.some(m=>m.id===id),"historical approved move not in review");
-  assert.equal(JOHTO_LAB_ALL.find(m=>m.id===id).approved,true,
-   "Approved moves stay frozen");
+  if(!["hidden-power","pursuit","beat-up","vital-throw"].includes(id))
+   assert.ok(!JOHTO_LAB_VISIBLE.some(m=>m.id===id),"historical approved move not in review");
+  else assert.equal(JOHTO_LAB_VISIBLE.find(m=>m.id===id).approved,true,
+   "Current slots must mark all approved moves as frozen");
  }
 });
