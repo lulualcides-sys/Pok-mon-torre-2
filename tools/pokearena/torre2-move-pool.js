@@ -1220,7 +1220,10 @@ export const KANTO_CAMPAIGN_QUICK_COOLDOWNS=Object.freeze({
  'cross-poison':5,
  // Owner request 2026-12-12: Surf was too fast; 5s in campaign (Arena, gyms and
  // League get the same 5s through the published native roster patch).
- surf:5
+ surf:5,
+ // Owner request 2026-12-12: Perish Song and Stone Edge 4s.
+ 'perish-song':4,
+ 'stone-edge':4
 });
 export function balanceCampaignQuickCooldown(move){
  // Lv8 practice ULTs keep their >=8s cooldown. Only Gust/Thunderbolt

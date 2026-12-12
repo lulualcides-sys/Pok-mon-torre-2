@@ -454,6 +454,21 @@ if(baseAlpha==='1.4.1'){
  exactly(rosterPatched,surfFast,'native fast Surf (Zigzagoon ULT)');
  rosterPatched=rosterPatched.replace(surfFast,surfFast.replace(',cd:1,',',cd:5,'));
  must(!rosterPatched.includes(surfFast)&&rosterPatched.includes('ralentizaDur:1.2,cd:5,anim:"Charge"'),'Surf cooldown patch failed');
+
+ // Owner request 2026-12-12: Perish Song and Stone Edge cooldown 4s (Arena, gyms, League).
+ for(const [txt,label] of [
+  ['alImpacto:{dano:14,aturde:.6},cd:1,anim:"Charge"}','native Stone Edge (Charge)'],
+  ['alImpacto:{dano:16,aturde:.6},cd:1,anim:"Shoot"}','native Stone Edge (Shoot)'],
+  ['perecer:{espera:3,dano:30,aturde:.5,escapa:240,golpes:3}}','native Perish Song']]){
+  exactly(rosterPatched,txt,label);
+  const out=label.includes('Perish')?'cd:1,anim:"Charge",'+txt:txt.replace(',cd:1,',',cd:4,');
+  if(label.includes('Perish')){
+   const full='carga:.5,cd:1,anim:"Charge",'+txt;
+   exactly(rosterPatched,full,label+' full');
+   rosterPatched=rosterPatched.replace(full,full.replace(',cd:1,',',cd:4,'));
+  } else rosterPatched=rosterPatched.replace(txt,out);
+ }
+ must(!rosterPatched.includes('alImpacto:{dano:14,aturde:.6},cd:1')&&!rosterPatched.includes('alImpacto:{dano:16,aturde:.6},cd:1')&&rosterPatched.includes('carga:.5,cd:4,anim:"Charge",perecer'),'Perish/Stone Edge cooldown patch failed');
 }
 const inputHash=createHash('sha256');
 inputHash.update(rosterPatched);
@@ -607,6 +622,16 @@ const perfHook='<script>if(new URLSearchParams(location.search).get("torre2-perf
  '{const s=document.createElement("script");s.src="./torre2-performance-monitor.js";document.head.append(s)}</script>';
 must(html.split('</body>').length===2,'native index body changed');
 html=html.replace('</body>',perfHook+'</body>');
+// Owner request 2026-12-12: boot screen shows only "Loading…" (no blurb, roster
+// list or footer). The text is static markup removed before any scene runs.
+{
+ const portada=/(<main id="portada">)([\s\S]*?)(<\/main>)/;
+ const m=html.match(portada);
+ must(m&&m[2].includes('class="cargando"')&&m[2].includes('<h1>'),'native boot screen changed');
+ const loading=m[2].match(/<p class="cargando">[\s\S]*?<\/p>/)[0];
+ const noscript=(m[2].match(/<noscript>[\s\S]*?<\/noscript>/)||[''])[0];
+ html=html.replace(portada,'$1\n'+loading+'\n'+noscript+'\n$3');
+}
 // Install as an app (owner list item 25): Torre 2 manifest, service worker
 // for this release and the install-prompt hook.
 must(html.split('</head>').length===2,'native index head changed');
