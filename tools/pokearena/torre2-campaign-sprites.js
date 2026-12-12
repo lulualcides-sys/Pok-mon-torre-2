@@ -191,7 +191,8 @@ export const FRLG_MART_ITEM_FILES=Object.freeze([
  'antidote','paralyzeheal','awakening','burnheal','iceheal','fullheal',
  'tm-rock-tomb','pokeball','greatball','ultraball','potion','superpotion',
  'tm-thunderbolt','tm-water-pulse','tm-flamethrower','tm-ice-beam',
- 'tm-shock-wave','tm-giga-drain','tm-calm-mind','tm-fire-blast','tm-earthquake'
+ 'tm-shock-wave','tm-giga-drain','tm-calm-mind','tm-fire-blast','tm-earthquake',
+ 'tm-sludge-bomb','tm-shadow-ball','tm-solar-beam','tm-psychic','tm-thunder','tm-blizzard'
 ]);
 export function frlgMartIcon(item){
  return FRLG_MART_ITEM_FILES.includes(item?.id)?item.id:null;

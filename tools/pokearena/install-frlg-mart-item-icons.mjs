@@ -24,7 +24,13 @@ export const FRLG_MART_ITEMS=Object.freeze({
  'tm-giga-drain':spec('tm_hm','grass_tm_hm'),
  'tm-calm-mind':spec('tm_hm','psychic_tm_hm'),
  'tm-fire-blast':spec('tm_hm','fire_tm_hm'),
- 'tm-earthquake':spec('tm_hm','ground_tm_hm')
+ 'tm-earthquake':spec('tm_hm','ground_tm_hm'),
+ 'tm-sludge-bomb':spec('tm_hm','poison_tm_hm'),
+ 'tm-shadow-ball':spec('tm_hm','ghost_tm_hm'),
+ 'tm-solar-beam':spec('tm_hm','grass_tm_hm'),
+ 'tm-psychic':spec('tm_hm','psychic_tm_hm'),
+ 'tm-thunder':spec('tm_hm','electric_tm_hm'),
+ 'tm-blizzard':spec('tm_hm','ice_tm_hm')
 });
 export const FRLG_MART_ICONS=Object.freeze([...new Set(
  Object.values(FRLG_MART_ITEMS).map(s=>s.image))]);

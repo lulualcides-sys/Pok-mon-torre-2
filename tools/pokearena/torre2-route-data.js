@@ -130,6 +130,15 @@ export const MART_ITEMS=Object.freeze([
  {id:'tm-calm-mind',name:'TM04 CALM MIND',price:2600,kind:'tm',move:'Calm Mind',minStage:6},
  {id:'tm-fire-blast',name:'TM38 FIRE BLAST',price:3000,kind:'tm',move:'Fire Blast',minStage:7},
  {id:'tm-earthquake',name:'TM26 EARTHQUAKE',price:4000,kind:'tm',move:'Earthquake',minStage:8},
+ // Owner request 2026-12-12: more shop TMs (no evolution items). Every move
+ // already has an approved executable renderer; species compatibility is the
+ // FireRed machine table, so nothing is granted to a species that cannot learn it.
+ {id:'tm-sludge-bomb',name:'TM36 SLUDGE BOMB',price:2400,kind:'tm',move:'Sludge Bomb',minStage:4},
+ {id:'tm-shadow-ball',name:'TM30 SHADOW BALL',price:2800,kind:'tm',move:'Shadow Ball',minStage:5},
+ {id:'tm-solar-beam',name:'TM22 SOLAR BEAM',price:3200,kind:'tm',move:'Solar Beam',minStage:6},
+ {id:'tm-psychic',name:'TM29 PSYCHIC',price:3200,kind:'tm',move:'Psychic',minStage:6},
+ {id:'tm-thunder',name:'TM25 THUNDER',price:3400,kind:'tm',move:'Thunder',minStage:7},
+ {id:'tm-blizzard',name:'TM14 BLIZZARD',price:3400,kind:'tm',move:'Blizzard',minStage:7},
 ].map(item=>item.kind==='tm'?Object.freeze({...item,
  compatible:Object.freeze(Object.entries(FRLG_MACHINES).filter(([,moves])=>
   moves.includes(item.id.slice(3))).map(([id])=>id))}):Object.freeze(item)));
