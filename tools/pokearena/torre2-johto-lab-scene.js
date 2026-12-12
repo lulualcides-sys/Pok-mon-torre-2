@@ -1,8 +1,7 @@
 /* Isolated 18-move Mewtwo Training selector. No campaign reads/writes. */
-import {JOHTO_LAB_SELECTABLE as JOHTO_LAB_ALL,JOHTO_LAB_VISIBLE,JOHTO_LAB_SLOTS,JOHTO_LAB_DEFAULT,validateJohtoLabSlots,makeJohtoTrainingKit}
+import {JOHTO_LAB_ALL,JOHTO_LAB_VISIBLE,JOHTO_LAB_SLOTS,JOHTO_LAB_DEFAULT,validateJohtoLabSlots,makeJohtoTrainingKit}
  from "./johto-lab-catalog.js";
 import {JOHTO_GEN3_SPEC} from "./torre2-johto-gen3-research.js";
-import {GEN3_LOTE5_SPEC} from "./torre2-gen3-lote5-native.js";
 import {esTactil} from "../tactil.js";
 export class JohtoLab extends Phaser.Scene{
  constructor(){super("johto-lab")}
@@ -77,9 +76,9 @@ export class JohtoLab extends Phaser.Scene{
    r.setStrokeStyle(1,i===this.slot?0xffdf92:0x6383ae);
    value.setText(JOHTO_LAB_ALL.find(m=>m.id===this.picks[i]).nombre);
   });
-  this.pageLabel.setText("LOTE 5 · "+JOHTO_LAB_VISIBLE.length+" GOLPES DA GEN III");
+  this.pageLabel.setText("LOTE 4 · "+JOHTO_LAB_VISIBLE.length+" DE 18 OFENSIVOS");
   const selected=JOHTO_LAB_ALL.find(m=>m.id===this.picks[(this.slot+3)%4]);
-  const description=(JOHTO_GEN3_SPEC[selected?.id]||GEN3_LOTE5_SPEC[selected?.id])?.effect||"Escolha um golpe";
+  const description=JOHTO_GEN3_SPEC[selected?.id]?.effect||"Escolha um golpe";
   this.infoLabel.setText((selected?.nombre||"")+" · "+
    (description.length>74?description.slice(0,71)+"...":description));
   this.moveCards.forEach((card,i)=>{

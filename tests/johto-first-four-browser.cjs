@@ -35,12 +35,12 @@ const server=http.createServer(async(req,res)=>{
     defaults:[...s.picks],
     removedOld:c.JOHTO_LAB_VISIBLE.map(m=>({id:m.id,loaded:s.textures.exists("torre2-johto-pixelfx-"+m.id)}))};
   });
-  assert.deepEqual(visible.visible,["brick-break","facade","secret-power","double-edge"]);
-  // Gen III lote 5 is covered by tests/gen3-lote5-browser.cjs; this file keeps
-  // guarding the four approved Johto native moves, now cast from JOHTO_LAB_ALL.
-  const FOUR=["pursuit","vital-throw","hidden-power","beat-up"];
+  assert.deepEqual(visible.visible,["pursuit","vital-throw","hidden-power","beat-up"]);
   assert.deepEqual(visible.defaults,visible.visible);
   assert.equal(visible.originals.length,14,"All 14 approved FX preserved in move pool");
+  assert.ok(visible.visible.includes("hidden-power"),"Approved Hidden Power remains playable");
+  const oldDetails=["pursuit","vital-throw","beat-up"];
+  assert.equal(visible.visible.filter(x=>oldDetails.includes(x)).length,3);
   assert.ok(visible.removedOld.every(x=>!x.loaded),
    "Four rejected rectangular spritesheets must NOT be loaded");
   await fs.mkdir("test-evidence/johto-first-four",{recursive:true});
@@ -55,7 +55,7 @@ const server=http.createServer(async(req,res)=>{
   // synthetic native Text allocations in the same packed test instance.
   // Reboots are real UI boots; never mock vfx.globo or its displayed text.
   const casts=[];
-  for(const [index,id] of FOUR.entries()){
+  for(const [index,id] of visible.visible.entries()){
    if(index){
     await page.close();
     page=await browser.newPage({viewport:{width:1280,height:720}});
@@ -73,7 +73,7 @@ const server=http.createServer(async(req,res)=>{
    }
    const singleCast=await page.evaluate(async(moveId)=>{
    const base=new URL("./",Array.from(document.scripts).find(s=>s.src.includes("/main.js")).src);
-   const [{JOHTO_LAB_ALL:JOHTO_LAB_VISIBLE},{TORRE2_JOHTO_LAB_FORMS}]=await Promise.all([
+   const [{JOHTO_LAB_VISIBLE},{TORRE2_JOHTO_LAB_FORMS}]=await Promise.all([
     import(new URL("torre2/johto-lab-catalog.js",base)),
     import(new URL("torre2/johto-lab-runtime.js",base))]);
    const scene=window.__pt2Game.scene.getScene("combate"),

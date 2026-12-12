@@ -3,16 +3,20 @@ import assert from "node:assert/strict";
 import {JOHTO_LAB_VISIBLE,JOHTO_LAB_ALL,JOHTO_LAB_DEFAULT}
  from "../tools/pokearena/torre2-johto-lab-catalog.js";
 import {JOHTO_FOUR_NATIVE_IDS,makeJohtoFourNative,johtoBatch3Roll} from "../tools/pokearena/torre2-johto-four-native.js";
-test("17 Johto moves stay approved; the visible review batch is Gen III lote 5",()=>{
- assert.deepEqual(JOHTO_LAB_VISIBLE.map(x=>x.id),["brick-break","facade","secret-power","double-edge"]);
- assert.deepEqual([...JOHTO_LAB_DEFAULT],JOHTO_LAB_VISIBLE.map(x=>x.id));
- assert.equal(JOHTO_LAB_VISIBLE.filter(x=>x.approved).length,0,"lote 5 awaits the owner's visual approval");
- for(const id of JOHTO_FOUR_NATIVE_IDS)
-  assert.equal(JOHTO_LAB_ALL.find(x=>x.id===id).approved,true,id+" stays approved");
+test("All 17 reviewed moves approved and Snore excluded",()=>{
+ assert.deepEqual(JOHTO_LAB_VISIBLE.map(x=>x.id),JOHTO_FOUR_NATIVE_IDS);
+ assert.deepEqual([...JOHTO_LAB_DEFAULT],JOHTO_FOUR_NATIVE_IDS);
+ assert.equal(JOHTO_LAB_VISIBLE.filter(x=>!x.approved).length,0);
+ assert.equal(JOHTO_LAB_VISIBLE.find(x=>x.id==="pursuit").approved,true);
+ assert.equal(JOHTO_LAB_VISIBLE.find(x=>x.id==="beat-up").approved,true);
+ assert.equal(JOHTO_LAB_VISIBLE.find(x=>x.id==="vital-throw").approved,true);
+ assert.equal(JOHTO_LAB_VISIBLE.find(x=>x.id==="hidden-power").approved,true);
  assert.equal(JOHTO_LAB_ALL.length,46);
  for(const id of ["powder-snow","whirlpool","zap-cannon","triple-kick","octazooka","thief","false-swipe","steel-wing","rock-smash","return","present","frustration","magnitude","hidden-power"]){
   assert.ok(JOHTO_LAB_ALL.some(x=>x.id===id));
-  assert.ok(!JOHTO_LAB_VISIBLE.some(x=>x.id===id));
+  if(!["hidden-power","pursuit","beat-up","vital-throw"].includes(id))
+   assert.ok(!JOHTO_LAB_VISIBLE.some(x=>x.id===id));
+  else assert.equal(JOHTO_LAB_VISIBLE.find(x=>x.id===id).approved,true);
   if(!["triple-kick","octazooka","thief","false-swipe","steel-wing","rock-smash","return","present","frustration","magnitude","hidden-power"].includes(id))
    assert.equal(makeJohtoFourNative({},id),null);
  }
@@ -57,9 +61,10 @@ test("All four VFX move and change native P2 sprite layers, no painted rectangle
 });
 test("Gen III stats and one-second shared lab cooldown remain",async()=>{
  for(const m of JOHTO_LAB_VISIBLE)assert.equal(m.cd,1);
- const byId=id=>JOHTO_LAB_ALL.find(x=>x.id===id);
- const pursued=byId("pursuit"),throwMove=byId("vital-throw"),
-  hidden=byId("hidden-power"),beat=byId("beat-up");
+ const pursued=JOHTO_LAB_VISIBLE.find(x=>x.id==="pursuit");
+ const throwMove=JOHTO_LAB_VISIBLE.find(x=>x.id==="vital-throw");
+ const hidden=JOHTO_LAB_VISIBLE.find(x=>x.id==="hidden-power");
+ const beat=JOHTO_LAB_VISIBLE.find(x=>x.id==="beat-up");
  assert.equal(pursued.poder,40);assert.equal(pursued.categoria,"SPECIAL");
  assert.equal(throwMove.poder,70);assert.equal(throwMove.precisao,100);
  assert.equal(hidden.pp,15);assert.equal(beat.pp,10);

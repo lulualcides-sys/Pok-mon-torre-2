@@ -30,10 +30,6 @@ export function requiredVfxIds(root=ROOT,data){
   if(!fs.existsSync(lab)){ids.push(...candidates);}
   else{
    const code=fs.readFileSync(lab,"utf8");
-   // Gen III lote rows live in the lab catalog itself (GEN3_LOTE5), not in the
-   // quarantined PixelFX catalog, but they still require an individual audit.
-   const gen3=(code.match(/GEN3_LOTE5=Object\.freeze\(\[([\s\S]*?)\]\.map\(/)||[])[1]||"";
-   candidates.push(...[...gen3.matchAll(/\[\s*"([a-z0-9-]+)"\s*,\s*"[^"]+"\s*,\s*"[A-Z]+"/g)].map(x=>x[1]));
    const m=code.match(/JOHTO_LAB_REVIEW_4\s*=\s*Object\.freeze\(\[([^\]]+)\]\)/);
    const selected=m?[...m[1].matchAll(/"([a-z0-9-]+)"/g)].map(x=>x[1]):[];
    if(!selected.length||selected.some(id=>!candidates.includes(id)))
