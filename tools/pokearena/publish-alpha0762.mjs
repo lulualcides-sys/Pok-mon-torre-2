@@ -445,6 +445,16 @@ for(const name of ['Idle','Attack','Shoot','SpAttack','Emit']){
  }
  await fs.writeFile(path.join(target,'PROVENANCE.json'),JSON.stringify(prov,null,1));
 }
+// Owner request 2026-12-12: Surf cooldown was far too fast. The only native Surf
+// below 5s is the 1s ULT slot of Zigzagoon (Kyogre's q slot is already 10s), so
+// raise exactly that one to 5s for Arena, gyms and League. Campaign uses
+// KANTO_CAMPAIGN_QUICK_COOLDOWNS.surf. Guarded: refuses any unexpected source.
+if(baseAlpha==='1.4.1'){
+ const surfFast='nombre:"Surf",forma:"ola",tipo:"WATER",dano:17,carga:.35,vel:320,alcance:300,ancho:130,empuje:130,ralentiza:.3,ralentizaDur:1.2,cd:1,anim:"Charge"';
+ exactly(rosterPatched,surfFast,'native fast Surf (Zigzagoon ULT)');
+ rosterPatched=rosterPatched.replace(surfFast,surfFast.replace(',cd:1,',',cd:5,'));
+ must(!rosterPatched.includes(surfFast)&&rosterPatched.includes('ralentizaDur:1.2,cd:5,anim:"Charge"'),'Surf cooldown patch failed');
+}
 const inputHash=createHash('sha256');
 inputHash.update(rosterPatched);
 inputHash.update(version.src+'|'+oldModule+'|'+process.env.GITHUB_SHA);
