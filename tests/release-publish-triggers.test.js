@@ -12,6 +12,12 @@ test('every gameplay module physically overlaid into release triggers QA and pub
   .map(x=>x[1]);
  assert.deepEqual(overlays,[
   'tools/pokearena/torre2-arena-move-policy.js',
+  // Reviewed 2026-12-12: Gen III lote 5 (Training lab only). The three lab
+  // files are byte-identical to the built modules plus the GEN3_LOTE5 list;
+  // the new native module is registered at the end as a NEW module.
+  'tools/pokearena/torre2-johto-lab-catalog.js',
+  'tools/pokearena/torre2-johto-lab-scene.js',
+  'tools/pokearena/torre2-johto-lab-runtime.js',
   'tools/pokearena/torre2-johto-100-species.js',
   'tools/pokearena/torre2-auto-battle.js',
   'tools/pokearena/torre2-wobbuffet-native.js',
@@ -62,7 +68,8 @@ test('every gameplay module physically overlaid into release triggers QA and pub
   'tools/pokearena/torre2-arena-follow.js',
   'tools/pokearena/torre2-dex-filter.js',
   'tools/pokearena/torre2-multiplayer-core.js',
-  'tools/pokearena/torre2-multiplayer.js'
+  'tools/pokearena/torre2-multiplayer.js',
+  'tools/pokearena/torre2-gen3-lote5-native.js'
  ],'Any changed or added release overlay must be reviewed explicitly');
  const pull=workflow.slice(workflow.indexOf('  pull_request:'),workflow.indexOf('  push:'));
  const push=workflow.slice(workflow.indexOf('  push:'),workflow.indexOf('  workflow_dispatch:'));

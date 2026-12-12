@@ -3,7 +3,8 @@
  * This is a battle prototype, not complete Gen II status/item/IV parity.
  */
 import * as vfx from "../vfx.js";
-import {JOHTO_18} from "./johto-lab-catalog.js";
+import {JOHTO_18,GEN3_LOTE5} from "./johto-lab-catalog.js";
+import {castGen3Lote5,GEN3_LOTE5_IDS,GEN3_LOTE5_PALETTES} from "./torre2-gen3-lote5-native.js";
 import {TORRE2_JOHTO_PIXELFX_FORMS} from "./torre2-johto-pixelfx-runtime.js";
 import {withJohtoLabCooldown} from "./torre2-johto-lab-cooldown.js";
 import {johtoPose} from "./torre2-johto-motion.js";
@@ -280,6 +281,11 @@ function artwork(g,id,style,x,y,age,duration,r,l){
   pixelShards(g,id,x0,y0,age,(phase-.36)/.64);
 }
 function cast(l,h,extra){
+ // Gen III lote 5: recolour native P2 sheets, then native contact/recibir.
+ if(GEN3_LOTE5_IDS.includes(h?.id)&&l?.escena?.datos?.johtoLab){
+  for(const name of GEN3_LOTE5_PALETTES[h.id])vfx.hay(l.escena,name);
+  return castGen3Lote5(l,h,extra,RADIO);
+ }
  const nativeUnown=h?.id==="hidden-power"&&h?.torre2JohtoSpecialUnown===true;
  if(!l?.rival||(!l?.escena?.datos?.johtoLab&&!nativeUnown))return false;
  // Four new Johto moves use native P2 body/contact/recibir mechanics.
@@ -493,6 +499,7 @@ function cast(l,h,extra){
 }
 export const TORRE2_JOHTO_LAB_FORMS=Object.freeze(Object.fromEntries(
  [...JOHTO_18.map(m=>[m.forma,(l,h,extra)=>cast(l,h,extra)]),
+ ...GEN3_LOTE5.map(m=>[m.forma,(l,h,extra)=>cast(l,h,extra)]),
   ...Object.entries(TORRE2_JOHTO_PIXELFX_FORMS)].map(([form,cast])=>[form,withJohtoLabCooldown(cast,(scene,fighter,move)=>
   vfx.globo(scene,fighter,`${move.nombre}!`,
    vfx.tono(move,TIPOS[move.tipo]??fighter.colorTipo??0xffffff)))])));

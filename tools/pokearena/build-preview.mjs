@@ -406,6 +406,7 @@ await Promise.all([
  ['tools/pokearena/torre2-johto-lab-scene.js','johto-lab-scene.js'],
  ['tools/pokearena/torre2-johto-lab-runtime.js','johto-lab-runtime.js'],
  ['tools/pokearena/torre2-johto-four-native.js','torre2-johto-four-native.js'],
+ ['tools/pokearena/torre2-gen3-lote5-native.js','torre2-gen3-lote5-native.js'],
  ['tools/pokearena/torre2-native-zap.js','native-zap.js'],
  ['tools/pokearena/torre2-johto-lab-pixelart.js','johto-lab-pixelart.js'],
  ['tools/pokearena/torre2-johto-lab-combat.js','johto-lab-combat.js'],
@@ -1458,6 +1459,7 @@ vfxFingerprint.update(await fs.readFile('tools/pokearena/torre2-pixelfx-sheets.m
 vfxFingerprint.update(await fs.readFile('tools/pokearena/torre2-johto-signatures.mjs'));
 vfxFingerprint.update(await fs.readFile('tools/pokearena/torre2-johto-first-four-sheets.mjs'));
 vfxFingerprint.update(await fs.readFile('tools/pokearena/torre2-johto-four-native.js'));
+vfxFingerprint.update(await fs.readFile('tools/pokearena/torre2-gen3-lote5-native.js'));
 vfxFingerprint.update(await fs.readFile(
  path.join(dest,'assets/torre2/johto-pixelfx/manifest.json')));
 
