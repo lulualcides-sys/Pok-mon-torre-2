@@ -639,6 +639,16 @@ for(const [file,sha] of musicFiles){
  await fs.writeFile(path.join(musicDest,file),bytes);
 }
 await fs.writeFile(path.join(musicDest,'PROVENANCE.json'),JSON.stringify(musicProvenance,null,1));
+// Shop TM icons generated from the pinned pret/pokefirered item art and original
+// type palettes by install-frlg-mart-item-icons.mjs (see tests/frlg-mart-original-icons).
+{
+ const iconSrc='tools/pokearena/mart-icons',iconDest=path.join(root,'assets/ui/frlg/items');
+ await fs.mkdir(iconDest,{recursive:true});
+ for(const f of await fs.readdir(iconSrc)){
+  must(/^tm-[a-z-]+\.png$/.test(f),'unexpected mart icon '+f);
+  await fs.copyFile(path.join(iconSrc,f),path.join(iconDest,f));
+ }
+}
 const htmlFile=path.join(root,'index.html');
 let html=await read(htmlFile);
 exactly(html,oldModule+'/main.js','native main entrypoint');
