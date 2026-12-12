@@ -917,7 +917,7 @@ export function defaultLoadout(member){
  // fallbacks. This species-specific rule runs BEFORE the generic Lv5 intro.
  if(norm(member.id)==='crobat'){
   const safe=available.filter(m=>!isStruggleMove(m));
-  const preferred=['gust','bite','crunch'].map(key=>
+  const preferred=['wing-attack','bite','air-cutter'].map(key=>
    safe.find(m=>m.id===key||canonicalMoveKey(m.nombre)===key)?.id||null);
   return uniqueCampaignSlots(preferred,safe,member);
  }
@@ -933,7 +933,7 @@ export function defaultLoadout(member){
  if(member.id==='crobat'){
   const pool=available.filter(m=>canonicalMoveKey(m.nombre)!=='power-struggle'&&
    canonicalMoveKey(m.id)!=='power-struggle');
-  const preferred=['gust','bite','crunch'].map(key=>
+  const preferred=['wing-attack','bite','air-cutter'].map(key=>
    pool.find(m=>m.id===key||canonicalMoveKey(m.nombre)===key)?.id||null);
   return uniqueCampaignSlots(
    meaningfulDefaultUltimate(member,preferred,pool),pool,member);

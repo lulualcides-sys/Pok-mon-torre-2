@@ -29,6 +29,8 @@ test('every gameplay module physically overlaid into release triggers QA and pub
   // the per-round switch reset / campaign-only cooldown table.
   'tools/pokearena/torre2-party-battle.js',
   'tools/pokearena/torre2-move-pool.js',
+  // Reviewed 2026-12-12: only adds Crobat (Zubat line) to the FRLG tables.
+  'tools/pokearena/torre2-frlg-learnsets.js',
   // Reviewed 2026-11-19: byte-identical to the pinned build before the
   // Master Ball row / Master Ball sprite.
   'tools/pokearena/torre2-capture-arena.js',

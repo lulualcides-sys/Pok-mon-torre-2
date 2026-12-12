@@ -71,6 +71,8 @@ const overlayNames=[
  ['tools/pokearena/torre2-party-battle.js','torre2/party-battle.js'],
  // Campaign-only cooldown table (Arena/VS kits untouched).
  ['tools/pokearena/torre2-move-pool.js','torre2/move-pool.js'],
+ // Owner 2026-12-12: Crobat (Gen II) inherits Golbat/Zubat learn data in the campaign.
+ ['tools/pokearena/torre2-frlg-learnsets.js','torre2/frlg-learnsets.js'],
  // Legendaries: Master Ball row in the wild capture menu and its ball sprite.
  ['tools/pokearena/torre2-capture-arena.js','torre2/capture-arena.js'],
  ['tools/pokearena/torre2-ball-sprites.js','torre2/ball-sprites.js'],
