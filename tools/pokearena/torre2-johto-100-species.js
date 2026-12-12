@@ -225,6 +225,28 @@ export function bridgeAddedScytherToScizor(original,added){
  return true;
 }
 
+// Owner 2026-12-12: Poliwhirl can become Politoed (#0186) in the Arena/League.
+// Uses the NATIVE branch mechanism (`ramas`): the branch is chosen by where the
+// fighter dealt its damage while still a Poliwag (far = first branch, close =
+// second). Poliwag -> Poliwhirl -> Politoed (ranged) / Poliwrath (melee).
+// Only the Torre 2 copy of Poliwag is changed; original P2 forms stay read-only.
+export function bridgeAddedPoliwagToPolitoed(original,added){
+ const root=original.find(p=>p.id==='poliwag'&&
+  p.torre2ArenaAdded===true&&Number(p.dex)===60);
+ const child=added.find(p=>p.id==='politoed'&&
+  p.torre2Johto100===true&&p.torre2ArenaAdded===true&&Number(p.dex)===186);
+ if(!root||!child)return false;
+ const stages=root.evoluciones||[];
+ if(root.ramas||stages.length!==2||Number(stages[0]?.dex)!==61||Number(stages[1]?.dex)!==62)return false;
+ if(!child.kit?.lmb?.forma||!child.hp||!child.vel||!child.atk||!child.def)return false;
+ const politoed={dex:child.dex,nombre:child.nombre,tipos:[...child.tipos],
+  hp:child.hp,vel:child.vel,atk:child.atk,def:child.def,regen:child.regen,
+  kit:structuredClone(child.kit)};
+ root.evoluciones=[structuredClone(stages[0]),politoed,structuredClone(stages[0]),stages[1]];
+ root.ramas=[[0,1],[2,3]];
+ return true;
+}
+
 export function addAllJohtoSpecies(original){
  const library=johtoMoveLibrary(original);
  // The native P2 roster contains both root species and evolution stages
@@ -309,6 +331,7 @@ export function addAllJohtoSpecies(original){
  // Bind Scyther to the already-installed Scizor, but ONLY for the added
  // Kanto copy (original P2 roots and Mega forms are read-only).
  bridgeAddedScytherToScizor(original,result);
+ bridgeAddedPoliwagToPolitoed(original,result);
  // The newer native ROSTER builder skips the later explicit Magmortar hook.
  // Attach it after the complete Johto roster is built so the existing legal
  // FIRE skill providers are present. The operation is idempotent and mutates
