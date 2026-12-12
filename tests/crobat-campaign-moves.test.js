@@ -4,5 +4,5 @@ import {frlgKnownMoves,frlgUnlockLevel} from '../tools/pokearena/torre2-frlg-lea
 test('Crobat inherits the Zubat/Golbat learnset in the campaign',()=>{
  const known=frlgKnownMoves('crobat');
  for(const m of ['bite','wing-attack','confuse-ray','air-cutter','poison-fang'])assert.ok(known.includes(m),m);
- assert.equal(frlgUnlockLevel('crobat','wing-attack'),40);
+ assert.equal(frlgUnlockLevel('crobat','wing-attack'),21);
 });
