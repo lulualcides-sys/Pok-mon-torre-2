@@ -76,6 +76,8 @@ const overlayNames=[
  ['tools/pokearena/torre2-party-battle.js','torre2/party-battle.js'],
  // Campaign-only cooldown table (Arena/VS kits untouched).
  ['tools/pokearena/torre2-move-pool.js','torre2/move-pool.js'],
+ // Owner 2026-12-12: Crobat (Gen II) inherits Golbat/Zubat learn data in the campaign.
+ ['tools/pokearena/torre2-frlg-learnsets.js','torre2/frlg-learnsets.js'],
  // Legendaries: Master Ball row in the wild capture menu and its ball sprite.
  ['tools/pokearena/torre2-capture-arena.js','torre2/capture-arena.js'],
  ['tools/pokearena/torre2-ball-sprites.js','torre2/ball-sprites.js'],
@@ -452,6 +454,31 @@ for(const name of ['Idle','Attack','Shoot','SpAttack','Emit']){
  }
  await fs.writeFile(path.join(target,'PROVENANCE.json'),JSON.stringify(prov,null,1));
 }
+// Owner request 2026-12-12: Surf cooldown was far too fast. The only native Surf
+// below 5s is the 1s ULT slot of Zigzagoon (Kyogre's q slot is already 10s), so
+// raise exactly that one to 5s for Arena, gyms and League. Campaign uses
+// KANTO_CAMPAIGN_QUICK_COOLDOWNS.surf. Guarded: refuses any unexpected source.
+if(baseAlpha==='1.4.1'){
+ const surfFast='nombre:"Surf",forma:"ola",tipo:"WATER",dano:17,carga:.35,vel:320,alcance:300,ancho:130,empuje:130,ralentiza:.3,ralentizaDur:1.2,cd:1,anim:"Charge"';
+ exactly(rosterPatched,surfFast,'native fast Surf (Zigzagoon ULT)');
+ rosterPatched=rosterPatched.replace(surfFast,surfFast.replace(',cd:1,',',cd:5,'));
+ must(!rosterPatched.includes(surfFast)&&rosterPatched.includes('ralentizaDur:1.2,cd:5,anim:"Charge"'),'Surf cooldown patch failed');
+
+ // Owner request 2026-12-12: Perish Song and Stone Edge cooldown 4s (Arena, gyms, League).
+ for(const [txt,label] of [
+  ['alImpacto:{dano:14,aturde:.6},cd:1,anim:"Charge"}','native Stone Edge (Charge)'],
+  ['alImpacto:{dano:16,aturde:.6},cd:1,anim:"Shoot"}','native Stone Edge (Shoot)'],
+  ['perecer:{espera:3,dano:30,aturde:.5,escapa:240,golpes:3}}','native Perish Song']]){
+  exactly(rosterPatched,txt,label);
+  const out=label.includes('Perish')?'cd:1,anim:"Charge",'+txt:txt.replace(',cd:1,',',cd:4,');
+  if(label.includes('Perish')){
+   const full='carga:.5,cd:1,anim:"Charge",'+txt;
+   exactly(rosterPatched,full,label+' full');
+   rosterPatched=rosterPatched.replace(full,full.replace(',cd:1,',',cd:4,'));
+  } else rosterPatched=rosterPatched.replace(txt,out);
+ }
+ must(!rosterPatched.includes('alImpacto:{dano:14,aturde:.6},cd:1')&&!rosterPatched.includes('alImpacto:{dano:16,aturde:.6},cd:1')&&rosterPatched.includes('carga:.5,cd:4,anim:"Charge",perecer'),'Perish/Stone Edge cooldown patch failed');
+}
 const inputHash=createHash('sha256');
 inputHash.update(rosterPatched);
 inputHash.update(version.src+'|'+oldModule+'|'+process.env.GITHUB_SHA);
@@ -612,6 +639,16 @@ const perfHook='<script>if(new URLSearchParams(location.search).get("torre2-perf
  '{const s=document.createElement("script");s.src="./torre2-performance-monitor.js";document.head.append(s)}</script>';
 must(html.split('</body>').length===2,'native index body changed');
 html=html.replace('</body>',perfHook+'</body>');
+// Owner request 2026-12-12: boot screen shows only "Loading…" (no blurb, roster
+// list or footer). The text is static markup removed before any scene runs.
+{
+ const portada=/(<main id="portada">)([\s\S]*?)(<\/main>)/;
+ const m=html.match(portada);
+ must(m&&m[2].includes('class="cargando"')&&m[2].includes('<h1>'),'native boot screen changed');
+ const loading=m[2].match(/<p class="cargando">[\s\S]*?<\/p>/)[0];
+ const noscript=(m[2].match(/<noscript>[\s\S]*?<\/noscript>/)||[''])[0];
+ html=html.replace(portada,'$1\n'+loading+'\n'+noscript+'\n$3');
+}
 // Install as an app (owner list item 25): Torre 2 manifest, service worker
 // for this release and the install-prompt hook.
 must(html.split('</head>').length===2,'native index head changed');
