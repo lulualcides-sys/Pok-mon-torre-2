@@ -576,6 +576,14 @@ if(baseAlpha==='1.4.1'){
  const svTitle='titulo:()=>"SURVIVORS  ·  CHOOSE POKÉMON"';
  exactly(ti,svTitle,'Survivors chooser title');
  ti=ti.replace(svTitle,'titulo:()=>"SURVIVORS · PICHU: 3 MIN · STARYU: 300 K.O. · ZERAORA: 1 BOSS"');
+ // Owner request 2026-12-12: the Gen III lote 5 moves live in the offline
+ // Mewtwo Test Lab (scene already registered), which the 1.4.1 menu never
+ // lists. Add one PLAY-menu button, offline-only, no campaign/save access.
+ // Anchor on the PLAY-menu entry that follows ARENA (the second Survivors
+ // entry belongs to the DEBUG-only Minigames menu and must stay untouched).
+ const labAnchor='{id:"arena",txt:"ARENA",escena:"preparar",ico:"espadas"},{id:"survivors",txt:"SURVIVORS",ico:"llama"}';
+ exactly(ti,labAnchor,'Survivors menu entry');
+ ti=ti.replace(labAnchor,labAnchor+',{id:"johto-lab",txt:"MEWTWO TEST LAB",escena:"johto-lab",ico:"espadas"}');
  await fs.writeFile(tFile,ti);
 }
 // CC0 campaign music (campaign-music/PROVENANCE.json), verified by SHA-256.
