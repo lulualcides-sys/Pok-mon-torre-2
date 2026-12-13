@@ -43,6 +43,53 @@ export function potentialPercent(v,stat='atk'){
  const r=Math.round(pct*10)/10;
  return (r>0?'+':r<0?'−':'±')+String(Math.abs(r)).replace('.',',')+'%';
 }
+// --- Natures and complete IV spreads (owner list 2, item 8) ---------------------
+// Deterministic from the uid (or saved values), so the save format is unchanged.
+// HP/ATK/DEF IVs are the potential above. Hidden Power follows Generation III.
+// Generation III natures: [id, name, raised stat, lowered stat]. Neutral = null.
+export const NATURES=Object.freeze([
+ ['hardy','Hardy',null,null],['lonely','Lonely','atk','def'],['brave','Brave','atk','spe'],['adamant','Adamant','atk','spa'],['naughty','Naughty','atk','spd'],
+ ['bold','Bold','def','atk'],['docile','Docile',null,null],['relaxed','Relaxed','def','spe'],['impish','Impish','def','spa'],['lax','Lax','def','spd'],
+ ['timid','Timid','spe','atk'],['hasty','Hasty','spe','def'],['serious','Serious',null,null],['jolly','Jolly','spe','spa'],['naive','Naive','spe','spd'],
+ ['modest','Modest','spa','atk'],['mild','Mild','spa','def'],['quiet','Quiet','spa','spe'],['bashful','Bashful',null,null],['rash','Rash','spa','spd'],
+ ['calm','Calm','spd','atk'],['gentle','Gentle','spd','def'],['sassy','Sassy','spd','spe'],['careful','Careful','spd','spa'],['quirky','Quirky',null,null]
+].map(n=>Object.freeze({id:n[0],name:n[1],up:n[2],down:n[3]})));
+export const STAT_LABEL=Object.freeze({hp:'HP',atk:'ATK',def:'DEF',spa:'SP.ATK',spd:'SP.DEF',spe:'VEL'});
+export const NATURE_BONUS=1.10;
+export function natureOf(member){
+ const saved=NATURES.find(n=>n.id===member?.nature);
+ if(saved)return saved;
+ return NATURES[hash(String(member?.uid||member?.id||'x')+':nature')%NATURES.length];
+}
+export function natureFactor(member,stat){
+ const n=natureOf(member);
+ return n.up===stat?NATURE_BONUS:n.down===stat?2-NATURE_BONUS:1;
+}
+// Generation III: these types are physical, the rest special.
+export const PHYSICAL_TYPES=Object.freeze(['NORMAL','FIGHTING','FLYING','POISON','GROUND','ROCK','BUG','GHOST','STEEL']);
+export const isPhysicalType=t=>PHYSICAL_TYPES.includes(String(t||'').toUpperCase());
+const clamp31=clampIv;
+// potential = {hp,atk,def} (already clamped by the individuality module).
+export function ivSpread(member,potential){
+ const seed=String(member?.uid||member?.id||'x'),saved=member?.ivs;
+ const own=k=>saved&&Number.isFinite(saved[k])?clamp31(saved[k]):null;
+ return {
+  hp:own('hp')??clamp31(potential?.hp),atk:own('atk')??clamp31(potential?.atk),def:own('def')??clamp31(potential?.def),
+  spe:own('spe')??hash(seed+':spe')%32,spa:own('spa')??hash(seed+':spa')%32,spd:own('spd')??hash(seed+':spd')%32
+ };
+}
+export const HIDDEN_POWER_TYPES=Object.freeze(['FIGHTING','FLYING','POISON','GROUND','ROCK','BUG','GHOST','STEEL','FIRE','WATER','GRASS','ELECTRIC','PSYCHIC','ICE','DRAGON','DARK']);
+// Generation III formula (bits ordered HP, ATK, DEF, SPE, SP.ATK, SP.DEF).
+export function hiddenPower(iv){
+ const order=['hp','atk','def','spe','spa','spd'];
+ let t=0,p=0;
+ order.forEach((k,i)=>{const v=clamp31(iv?.[k]);t+=(v&1)<<i;p+=((v>>1)&1)<<i});
+ return {type:HIDDEN_POWER_TYPES[Math.floor(t*15/63)],power:Math.floor(p*40/63)+30};
+}
+export function natureLine(n){
+ return n.up?'+ '+STAT_LABEL[n.up]+' · − '+STAT_LABEL[n.down]:'Neutra';
+}
+
 // --- 9. Habilidades ocultas --------------------------------------------------
 export const HIDDEN_ABILITIES=Object.freeze({
  furia:{name:'Fúria Oculta',desc:'+15% de dano com o HP abaixo de 1/3'},
@@ -294,6 +341,7 @@ export function damageMultiplier(atk,def,move,ctx={}){
  if(atk?.side===0&&atk.member){
   const a=atk.member,low=atk.hpRatio>0&&atk.hpRatio<1/3;
   m*=ivFactor(potentialOf(a).atk);
+  m*=natureFactor(a,isPhysicalType(type)?'atk':'spa');
   const ha=hiddenAbilityOf(a);
   if(ha==='furia'&&low)m*=1.15;
   if(PINCH[ha]&&low&&PINCH[ha]===type)m*=1.25;
@@ -315,6 +363,7 @@ export function damageMultiplier(atk,def,move,ctx={}){
  if(def?.side===0&&def.member){
   const d=def.member;
   m/=ivFactor(potentialOf(d).def);
+  m/=natureFactor(d,isPhysicalType(type)?'def':'spd');
   const ha=hiddenAbilityOf(d);
   if(ha==='casca')m*=.90;
   if(ha==='sorte')m*=.95;
@@ -366,6 +415,8 @@ export function tickAdjust(me,dt,ctx={},used={}){
  if(key==='leftovers')out.heal+=hpMax/64*t;
  if(ha==='corpogelo'&&ctx.weather==='hail')out.heal+=hpMax/64*t;
  if(key==='quickclaw')out.cdDelta=t*.10;
+ // Speed nature: +10% speed recovers cooldowns about 6% faster (−10% slows by the same).
+ out.cdDelta+=t*(natureFactor(m,'spe')-1)*.6;
  if(key==='whiteherb'&&!used.whiteherb&&me.est?.armaduraRota)out.cure='armaduraRota';
  if(key==='mentalherb'&&!used.mentalherb&&me.est?.confuso)out.cure='confuso';
  return out;

@@ -16,6 +16,9 @@ import {sfx} from '../sonido.js';
 import {campoTexto} from '../campos.js';
 import {ensureDaily,missionProgress,claimDaily,DAILY_BONUS,claimDailyWithPoints,missionPoints,POINT_SHOP,shopItemState,buyWithPoints,POINTS_PER_MISSION,POINTS_BONUS} from './daily-missions.js';
 import {filterDexRows,paginate,cycle,DEX_SHOW,DEX_SHOW_LABEL,DEX_TYPES,TYPE_LABEL} from './dex-filter.js';
+import {applyTheme,readTheme,saveTheme,nextTheme,THEME_LABEL} from './themes.js';
+import {HABITATS,HABITAT_LABEL,filterByHabitat,moveSheetRows,niceMove,regionGoals,dexTier,nextDexTier} from './dex-extra.js';
+import {FRLG_MACHINES,frlgKnownMoves,frlgUnlockLevel} from './frlg-learnsets.js';
 import {storyFor,markStorySeen,SPEAKERS} from './story.js';
 // Native graphics options (light mode). The 0.76.2 publisher exposes the base
 // client's calidad.js as globalThis.__torre2NativeGraphics; older clients have
@@ -36,11 +39,11 @@ import {isLeagueFight,inLeague,LEAGUE_LOCKED,trainerRecord,readCampaign,createPl
  startSilphBattle,resolveSilphBattle,sendTrade,previewTrade,receiveTrade,kantoTypes,
  startTowerBattle,resolveTowerBattle,currentTowerFloor,startEventBattle,resolveEventBattle,startCustomBattle,resolveCustomBattle} from './campaign-core.js';
 import {favoriteMember,toggleFavorite} from './world.js';
-import {ALL_QUESTS,rollRareQuest,RARE_CHANCE,QUESTS,CITY_NAMES,objectiveText,questState,questProgress,acceptQuest,claimQuest,questSummary,rewardText} from './npc-quests.js';
+import {ARC_QUESTS,arcSummary,ALL_QUESTS,rollRareQuest,RARE_CHANCE,QUESTS,CITY_NAMES,objectiveText,questState,questProgress,acceptQuest,claimQuest,questSummary,rewardText} from './npc-quests.js';
 import {buildLookTexture,playerLookId,readLook,saveLook,cycleLook,lookLabel,defaultLook} from './trainer-look.js';
 import {cycleRule,ruleLabel,customState,startSeries,abandonSeries,seriesReward,CUSTOM_DIFFICULTY,eligibleIndices} from './custom-battles.js';
 import {rewardTier,EVENTS_3X3,ROCKET_EVENTS,ALL_EVENTS,eventStatus,eventTeam,battleWeatherRoll,WEATHER_INTRO} from './battle-events.js';
-import {EVENT_ITEMS,LEADER_ITEMS,setNickname,installIndividuality,potentialOf,potentialStars,potentialGrade,potentialPercent,potentialTotalWord,POTENTIAL_STATS,powerRating,hiddenAbilityOf,HIDDEN_ABILITIES,HELD_ITEMS,HELD_ICON_DIR,heldIconKey,HOW_TO_GET,heldItemOf,itemDesc,equipItem,rivalsOf,areRivals,partyHasRivalry} from './individuality.js';
+import {natureOf,natureLine,ivSpread,hiddenPower,STAT_LABEL,EVENT_ITEMS,LEADER_ITEMS,setNickname,installIndividuality,potentialOf,potentialStars,potentialGrade,potentialPercent,potentialTotalWord,POTENTIAL_STATS,powerRating,hiddenAbilityOf,HIDDEN_ABILITIES,HELD_ITEMS,HELD_ICON_DIR,heldIconKey,HOW_TO_GET,heldItemOf,itemDesc,equipItem,rivalsOf,areRivals,partyHasRivalry} from './individuality.js';
 // Campaign combat hook for individual Pokémon (potential, ability, item, rivals).
 installIndividuality();
 import {towerStatus,towerRun,towerBest,towerReward,startTowerRun,endTowerRun,TOWER_REWARD_EVERY,TOWER_ITEM_NAMES} from './challenge-tower.js';
@@ -72,6 +75,8 @@ import {routeNode} from './route-data.js';
 import {kantoDexPageModel,pcPageModel,pcMemberLabel,PC_FILTERS} from './collection-ui.js';
 import {versusOpponentProfile,playVersusIntro} from './versus-intro.js';
 
+// Interface theme (owner list 2, item 17): applied once when the module loads, so every menu draws with it.
+applyTheme(MENU_UI,readTheme());
 const C={gold:'#f8c448',blue:'#6bc4ff',ink:'#090d1c',panel:'#15233a',muted:'#9cb4cd',white:'#f0f5ff'};
 const titleStyle={fontFamily:'Pixelify Sans, monospace',fontSize:'23px',fontStyle:'bold',color:C.gold,stroke:'#000',strokeThickness:3};
 const textStyle={fontFamily:'Pixelify Sans, monospace',fontSize:'13px',color:C.white};
@@ -972,6 +977,8 @@ create(){
    tutorial:()=>this.tutorialScreen(readCampaign()||state,0),
    trade:()=>this.tradeScreen(state),
    lightMode:()=>{this.toggleLightMode();this.renderCampaign(state)},
+   theme:()=>{const n=nextTheme(readTheme());applyTheme(MENU_UI,n);saveTheme(n);this.renderCampaign(state)},
+   themeLabel:()=>'TEMA: '+THEME_LABEL[readTheme()],
    lightLabel:()=>'MODO LEVE: '+(this.lightModeOn()?'ON':'OFF'),
    silph:()=>this.silphScreen(state),
    audio:()=>this.__torre2AudioSettings?.open(),
@@ -1648,7 +1655,7 @@ create(){
   this.screenBanner(20,320,'Missões da cidade','badges');
   this.uiLabel(320,46,'Fale com os NPCs, aceite a missão e volte para entregar · '+sum.done+'/'+sum.total+' feitas'+(sum.ready?' · '+sum.ready+' prontas!':''),7,sum.ready?'#9ff0bf':MENU_UI.suave,[.5,.5]);
   const order={ready:0,active:1,available:2,done:3,locked:4};
-  const shown=ALL_QUESTS.map(q=>({q,st:questState(cur,q,ctx)})).filter(x=>x.st!=='locked').sort((a,b)=>order[a.st]-order[b.st]||Number(!!b.q.rare)-Number(!!a.q.rare)||a.q.stage-b.q.stage);
+  const shown=ALL_QUESTS.map(q=>({q,st:questState(cur,q,ctx)})).filter(x=>x.st!=='locked').sort((a,b)=>order[a.st]-order[b.st]||Number(!!b.q.rare)-Number(!!a.q.rare)||Number(!!b.q.arc)-Number(!!a.q.arc)||a.q.stage-b.q.stage);
   const locked=QUESTS.filter(q=>questState(cur,q,ctx)==='locked').length;
   const per=6,pages=Math.max(1,Math.ceil(shown.length/per)),page=Math.min(pages-1,Math.max(0,this.__torre2QuestPage|0));
   const g=this.add.graphics().setDepth(3);
@@ -1660,7 +1667,8 @@ create(){
    if(q.rare)g.fillStyle(0xffd23f,.12).fillRect(x+3,y+3,w-6,h-6);
    this.npcSprite(spriteIdForTrainer(q.sprite),x+26,y+68,1.9,5);
    this.uiLabel(x+52,y+13,q.npc,9,MENU_UI.amarillo,[0,.5],5);
-   const tag=this.uiLabel(x+w-8,y+13,q.rare?'★ MISSÃO RARA':CITY_NAMES[q.stage],q.rare?7:6,q.rare?'#ffd23f':MENU_UI.suave,[1,.5],5);
+   const tag=this.uiLabel(x+w-8,y+13,q.rare?'★ MISSÃO RARA':q.arc?'HISTÓRIA · cap. '+q.chapter+'/4':CITY_NAMES[q.stage],q.rare?7:6,q.rare?'#ffd23f':q.arc?'#e8c8ff':MENU_UI.suave,[1,.5],5);
+   if(q.arc)tag.setData('torre2-quest-arc',q.id);
    if(q.rare)tag.setData('torre2-quest-rare',q.id);
    estrechar(this.uiLabel(x+52,y+29,st==='available'?'“'+q.line+'”':objectiveText(q),7,st==='available'?'#dcf4fb':'#ffffff',[0,.5],5),w-60);
    const n=questProgress(cur,q,ctx);
@@ -1669,11 +1677,11 @@ create(){
    else if(st==='available')estrechar(this.uiLabel(x+52,y+45,objectiveText(q),7,'#ffe08a',[0,.5],5),w-60);
    estrechar(this.uiLabel(x+52,y+60,'Prêmio: '+rewardText(q.reward,k=>HELD_ITEMS[k]?.name||k),7,'#9ff0bf',[0,.5],5),st==='done'?w-60:w-150);
    if(st==='available')this.button(x+w-48,y+62,80,18,'ACEITAR',()=>{const next=acceptQuest(readCampaign()||cur,q.id);if(next&&save(next)){this.campaignNotice(q.npc+': “'+q.line+'”','#ffe08a');this.questsScreen(next)}},true,7).setData('torre2-quest-accept',q.id);
-   else if(st==='ready')this.button(x+w-48,y+62,80,18,'ENTREGAR',()=>{const next=claimQuest(readCampaign()||cur,q.id,ctx);if(next&&save(next)){this.campaignNotice(q.npc+': Obrigado! '+rewardText(q.reward,k=>HELD_ITEMS[k]?.name||k),'#9ff0bf');this.questsScreen(next)}},true,7).setData('torre2-quest-claim',q.id);
+   else if(st==='ready')this.button(x+w-48,y+62,80,18,'ENTREGAR',()=>{const next=claimQuest(readCampaign()||cur,q.id,ctx);if(next&&save(next)){this.campaignNotice(q.npc+': '+(q.after||'Obrigado!')+' · '+rewardText(q.reward,k=>HELD_ITEMS[k]?.name||k),'#9ff0bf');this.questsScreen(next)}},true,7).setData('torre2-quest-claim',q.id);
    else if(st==='done')this.uiLabel(x+w-12,y+62,'✓ FEITA',8,'#9ff0bf',[1,.5],5);
    else this.uiLabel(x+w-12,y+62,'EM ANDAMENTO',7,'#7ab3f5',[1,.5],5);
   });
-  this.uiLabel(320,320,(locked?locked+' missões novas nas próximas cidades · ':'')+'Missões RARAS: '+Math.round(RARE_CHANCE*100)+'% de chance a cada mapa novo ('+sum.rareDone+'/'+(ALL_QUESTS.length-QUESTS.length)+' feitas)',7,MENU_UI.suave,[.5,.5]);
+  this.uiLabel(320,320,(locked?locked+' missões novas nas próximas cidades · ':'')+'Histórias: '+arcSummary(cur).filter(a=>a.complete).length+'/'+arcSummary(cur).length+' · RARAS: '+Math.round(RARE_CHANCE*100)+'% por mapa novo ('+sum.rareDone+'/'+(ALL_QUESTS.length-QUESTS.length-ARC_QUESTS.length)+')',7,MENU_UI.suave,[.5,.5]);
   const go=d=>{this.__torre2QuestPage=(page+d+pages)%pages;this.questsScreen(readCampaign()||cur)};
   this.button(150,340,110,24,'◀ PÁGINA',()=>go(-1),false,8).setData('torre2-quests-prev',true);
   this.button(320,340,200,24,'◀ VOLTAR',()=>this.renderCampaign(readCampaign()||cur)).setData('torre2-quests-back',true);
@@ -2589,10 +2597,11 @@ create(){
   rows.forEach(([k,v],i)=>{const x=24+(i%2)*306,y=172+Math.floor(i/2)*21;
    nativeRect(g,x-6,y-10,296,19,i%4<2?0x12285a:0x0c1d46,5,.9);
    this.uiLabel(x,y,k,8,MENU_UI.suave,[0,.5],4);estrechar(this.uiLabel(x+282,y,v,9,'#ffffff',[1,.5],4),170)});
-  this.button(86,330,150,28,'◀ CARTÃO',()=>this.trainerCardScreen(state),false,9).setData('torre2-museum-back',true);
-  this.button(242,330,150,28,'SALÃO DA FAMA',()=>this.hallHistoryScreen(state),true,9).setData('torre2-museum-hall',true);
-  this.button(398,330,150,28,'CONQUISTAS',()=>this.achievementsScreen(state),true,9).setData('torre2-museum-achievements',true);
-  this.button(554,330,150,28,'TÍTULOS',()=>this.titlesScreen(state),true,9).setData('torre2-museum-titles',true);
+  this.button(80,330,112,28,'◀ CARTÃO',()=>this.trainerCardScreen(state),false,8).setData('torre2-museum-back',true);
+  this.button(200,330,112,28,'SALÃO DA FAMA',()=>this.hallHistoryScreen(state),true,8).setData('torre2-museum-hall',true);
+  this.button(320,330,112,28,'CONQUISTAS',()=>this.achievementsScreen(state),true,8).setData('torre2-museum-achievements',true);
+  this.button(440,330,112,28,'TÍTULOS',()=>this.titlesScreen(state),true,8).setData('torre2-museum-titles',true);
+  this.button(560,330,112,28,'METAS DEX',()=>this.dexGoalsScreen(state),true,8).setData('torre2-museum-goals',true);
   this.__torre2Museum={caught,legendaries:LEGENDARIES.filter(l=>(state.dexCaught||[]).includes(l.id)).length,events:(state.events3x3?.won||[]).length};
  }
  // Achievements computed only from the existing save (read-only).
@@ -4077,8 +4086,43 @@ create(){
   this.uiLabel(240,252,'RIVAIS',8,MENU_UI.amarillo,[0,.5],4);
   this.uiLabel(612,252,'Vitórias em rivalidade: '+(Number(cur.rivalryWins)||0),7,'#dcf4fb',[1,.5],4);
   estrechar(this.uiLabel(240,272,rivals.length?rivals.map(r=>r.charAt(0).toUpperCase()+r.slice(1)).join(', ')+' e evoluções · +10% de dano entre rivais':'Sem rival conhecido',8,rivals.length?'#ffb37a':'#8ea2c8',[0,.5],4),370);
-  this.button(320,330,240,28,'◀ SUMÁRIO',()=>this.showSummary(readCampaign()||cur,index)).setData('torre2-ficha-back',true);
+  this.button(200,330,210,28,'◀ SUMÁRIO',()=>this.showSummary(readCampaign()||cur,index)).setData('torre2-ficha-back',true);
+  this.button(440,330,210,28,'GENÉTICA',()=>this.geneticsScreen(readCampaign()||cur,index),true).setData('torre2-ficha-genetics',true);
   this.__torre2Ficha={id:member.id,stars,ability:ha,item,rivals};
+ }
+ // Genetics (owner list 2, item 8): nature, the six IVs and the real Hidden Power.
+ geneticsScreen(state,index){
+  this.children.removeAll(true);this.backdrop();
+  const member=state.team[index];if(!member)return this.showSummary(state,0);
+  this.screenBanner(20,300,'Genética','badges');
+  const g=this.add.graphics().setDepth(2);
+  nativeRect(g,12,44,616,250,MENU_UI.contorno,8);nativeRect(g,14,46,612,246,0x13233b,7);
+  const nice=member.id.replace(/-/g,' ').replace(/(^|\s)\S/g,c=>c.toUpperCase());
+  this.pokemonIdleSprite(member,90,150,90,5,null,'height');
+  this.uiLabel(90,66,nice+' · Nv '+(member.progression?.level||member.level||5),10,MENU_UI.amarillo,[.5,.5],4);
+  const nat=natureOf(member),iv=ivSpread(member,potentialOf(member)),hp=hiddenPower(iv);
+  nativeRect(g,24,196,132,40,0x0c1725,5);
+  this.uiLabel(90,207,'NATUREZA',8,MENU_UI.amarillo,[.5,.5],4);
+  this.uiLabel(90,223,nat.name,11,'#ffffff',[.5,.5],4).setData('torre2-genetics-nature',nat.id);
+  this.uiLabel(90,250,natureLine(nat),8,nat.up?'#9ff0bf':'#b9c8e0',[.5,.5],4);
+  // Six IV bars (31 points each) with the FireRed judge word.
+  const cols=[0x64cb9c,0xf6a268,0x7ab3f5,0xe997bf,0x9b8ec5,0xeec95d];
+  ['hp','atk','def','spa','spd','spe'].forEach((k,i)=>{
+   const y=70+i*28,v=iv[k],mark=nat.up===k?'+':nat.down===k?'−':'';
+   this.uiLabel(190,y,STAT_LABEL[k]+(mark?' '+mark:''),9,mark==='+'?'#9ff0bf':mark==='−'?'#ff9daa':MENU_UI.suave,[0,.5],4);
+   nativeRect(g,262,y-6,200,12,0x0c1725,3);
+   const seg=Math.round(v/31*20);
+   for(let j=0;j<20;j++)g.fillStyle(j<seg?cols[i]:0x22324a,1).fillRect(264+j*9.8,y-4,8.2,8);
+   this.uiLabel(474,y,String(v),9,'#ffffff',[.5,.5],4).setData('torre2-genetics-iv',k+':'+v);
+   this.uiLabel(620,y,potentialGrade(v),8,v>=26?'#ffe08a':'#b9c8e0',[1,.5],4);
+  });
+  nativeRect(g,190,240,420,44,0x0c1725,5);
+  this.uiLabel(202,252,'PODER OCULTO (calculado pelos IVs)',8,MENU_UI.amarillo,[0,.5],4);
+  this.uiLabel(202,270,hp.type.charAt(0)+hp.type.slice(1).toLowerCase()+' · poder '+hp.power,11,'#ffffff',[0,.5],4)
+   .setData('torre2-genetics-hp',hp.type+':'+hp.power);
+  estrechar(this.uiLabel(606,270,'ATK/SP.ATK mudam o dano · DEF/SP.DEF o dano recebido · VEL a recarga',6,'#b9c8e0',[1,.5],4),230);
+  this.button(220,330,220,28,'◀ FICHA',()=>this.individualScreen(readCampaign()||state,index)).setData('torre2-genetics-back',true);
+  this.__torre2Genetics={id:member.id,nature:nat.id,iv,hiddenPower:hp};
  }
  showSummary(state,index,slot=0,page=0){
   // Game-native Phaser UI: clear hierarchy, 4 visible attack slots, large
@@ -4785,9 +4829,76 @@ create(){
     if(i<Math.min(chain.length,4)-1)L(x+56,232,'▶',8,MENU_UI.amarillo,[.5,.5]);
    });
   }else L(300,220,row.seen?'Não evolui':'???',8,MENU_UI.tenue);
-  const btn=this.button(320,290,180,26,'◀ FECHAR',close,false,9).setDepth(D+6).setData('torre2-dex-detail-close',true);
+  const btn=this.button(230,290,170,26,'◀ FECHAR',close,false,9).setDepth(D+6).setData('torre2-dex-detail-close',true);
   this.children.list.slice(-3).forEach(o=>{if(o!==btn){o.setDepth?.(D+5);o.setData?.('torre2-dex-detail-ui',true)}});
   keep(btn);
+  if(row.seen){
+   const mv=this.button(410,290,170,26,'GOLPES',()=>{close();this.dexMoves(state,row)},true,9).setDepth(D+6).setData('torre2-dex-moves-open',row.id);
+   this.children.list.slice(-3).forEach(o=>{if(o!==mv){o.setDepth?.(D+5);o.setData?.('torre2-dex-detail-ui',true)}});
+   keep(mv);
+  }
+ }
+ // Move sheet of one species: level-up moves and the shop TMs it can learn,
+ // ticked when the player's best Pokémon of that species already has them.
+ dexMoves(state,row){
+  const D=9000,objs=[];const keep=o=>{if(o)objs.push(o);return o};
+  const close=()=>{objs.forEach(o=>o?.active&&o.destroy());this.children.list
+   .filter(o=>o.getData?.('torre2-dex-detail-ui')).forEach(o=>o.destroy())};
+  keep(this.add.zone(320,180,640,360).setDepth(D).setInteractive().setData('torre2-dex-moves',row.id));
+  const g=keep(this.add.graphics().setDepth(D+1));
+  g.fillStyle(0x020814,.88).fillRect(0,0,640,360);
+  nativeMarco(g,40,24,560,292,'panel',{borde:MENU_UI.panelLuz});
+  const L=(x,y,t,sz,c,o=[0,.5])=>keep(this.uiLabel(x,y,t,sz,c,o,D+4));
+  const owned=[...(state.team||[]),...(state.box||[])].filter(m=>m?.id===row.id);
+  const best=owned.reduce((n,m)=>Math.max(n,Number(m.level)||0),0);
+  const taught=owned.flatMap(m=>m.tmMoves||[]);
+  const tmMoves=new Set(MART_ITEMS.filter(i=>i.kind==='tm').map(i=>i.id.slice(3)));
+  const levelMoves=frlgKnownMoves(row.id).map(name=>({name,level:frlgUnlockLevel(row.id,name)})).filter(m=>Number.isInteger(m.level));
+  const machines=(FRLG_MACHINES[row.id]||[]).filter(m=>tmMoves.has(m));
+  const sheet=moveSheetRows({levelMoves,machines,bestLevel:best,taught:taught.map(m=>String(m).toLowerCase().replace(/[^a-z0-9]+/g,'-'))});
+  L(320,40,String(row.name).toUpperCase()+' · GOLPES',12,MENU_UI.amarillo,[.5,.5]);
+  L(320,58,best?'Seu melhor '+String(row.name)+': Nv '+best:'Você ainda não tem esse Pokémon (✔ = golpe já aprendido).',8,MENU_UI.suave,[.5,.5]);
+  const col=(x,title,rows)=>{
+   L(x,78,title,9,MENU_UI.amarillo);
+   rows.slice(0,11).forEach((r,i)=>{const y=94+i*17;
+    nativeRect(g,x-4,y-8,262,16,i%2?0x0c1d46:0x12285a,4,.9);
+    L(x,y,(r.learned?'✔ ':'· ')+niceMove(r.name),8,r.learned?'#9ff0bf':'#ffffff');
+    L(x+254,y,r.source==='level'?'Nv '+r.level:'TM',8,r.learned?'#9ff0bf':MENU_UI.suave,[1,.5]);
+   });
+   if(rows.length>11)L(x,94+11*17,'+'+(rows.length-11)+' golpes',7,MENU_UI.tenue);
+   if(!rows.length)L(x,100,'Nenhum.',8,MENU_UI.tenue);
+  };
+  col(54,'Por nível',sheet.filter(r=>r.source==='level'));
+  col(322,'TMs da loja',sheet.filter(r=>r.source==='machine'));
+  const btn=this.button(320,296,170,24,'◀ FECHAR',close,false,9).setDepth(D+6).setData('torre2-dex-moves-close',true);
+  this.children.list.slice(-3).forEach(o=>{if(o!==btn){o.setDepth?.(D+5);o.setData?.('torre2-dex-detail-ui',true)}});
+  keep(btn);
+  this.__torre2DexMoves={id:row.id,levelMoves:levelMoves.length,machines:machines.length,best};
+ }
+ // Pokédex goals per region (campaign city) plus the national tiers.
+ dexGoalsScreen(state){
+  this.children.removeAll(true);this.backdrop();
+  this.screenBanner(20,300,'Metas da Pokédex','dex');
+  const caught=new Set(state.dexCaught||[]);
+  const byStage={};
+  for(let st=0;st<=8;st++){try{byStage[st]=wildAvailability(st).wild||[]}catch{byStage[st]=[]}}
+  const goals=regionGoals(byStage,caught,st=>STAGES[st]?.city||'Kanto');
+  const g=this.add.graphics().setDepth(2);
+  this.uiSection(10,42,620,282);
+  const tier=dexTier(caught.size),next=nextDexTier(caught.size);
+  this.uiLabel(24,58,'Kanto: '+caught.size+'/151 capturados · '+(tier?'Medalha '+tier:'sem medalha')+
+   (next?' · faltam '+next.need+' para '+next.name:' · completa!'),9,tier?MENU_UI.amarillo:'#ffffff',[0,.5],4).setData('torre2-dex-tier',tier||'');
+  goals.forEach((r,i)=>{
+   const col=i%2,row=Math.floor(i/2),x=22+col*304,y=76+row*46;
+   nativeRect(g,x,y,296,40,r.complete?0x50cc84:MENU_UI.panelBorde,6);nativeRect(g,x+2,y+2,292,36,0x0a1a46,5);
+   this.uiLabel(x+10,y+12,r.city,9,r.complete?'#9ff0bf':'#ffffff',[0,.5],4);
+   this.uiLabel(x+286,y+12,r.caught+'/'+r.total+(r.complete?' ✔':''),9,r.complete?'#9ff0bf':MENU_UI.amarillo,[1,.5],4);
+   nativeRect(g,x+10,y+24,276,8,0x081232,3);
+   if(r.total)nativeRect(g,x+10,y+24,Math.max(2,Math.round(276*r.caught/r.total)),8,r.complete?0x50cc84:MENU_UI.oro,3);
+  });
+  this.__torre2DexGoals={goals,caught:caught.size,tier};
+  this.button(110,334,170,28,'◀ MUSEU',()=>this.museumScreen(state),false,9).setData('torre2-goals-back',true);
+  this.button(530,334,170,28,'POKÉDEX',()=>this.dexScreen(state),true,9);
  }
  // Campaign stages whose tall grass has this species (Pokédex route filter).
  dexRoutesOf(id){
@@ -4805,20 +4916,22 @@ create(){
   // 24 per page (6×4 grid). Page boundaries match the previous list layout
   // for every species that the T25 regression checks (Mr. Mime / Mew).
   // Filters (owner list item 22): show caught/seen/missing, one type, one route.
-  const F=this.dexFilter||(this.dexFilter={show:'all',type:null,route:null});
+  const F=this.dexFilter||(this.dexFilter={show:'all',type:null,route:null,habitat:null});
+  if(F.habitat===undefined)F.habitat=null;
   const full=kantoDexPageModel(state,KANTO_DEX,supported,0,9999);
-  const filtered=filterDexRows(full.rows,F,id=>kantoTypes(id),id=>this.dexRoutesOf(id));
+  const filtered=filterByHabitat(filterDexRows(full.rows,F,id=>kantoTypes(id),id=>this.dexRoutesOf(id)),F.habitat,id=>kantoTypes(id));
   const pg=paginate(filtered,this.dexPage||0,24);
   const view={...pg,totals:full.totals};
   this.dexPage=view.page;
   this.screenBanner(20,330,'Pokédex de Kanto','dex');
-  const info=this.uiLabel(150,46,'Vistos '+view.totals.seen+' · Capturados '+view.totals.caught+
+  const info=this.uiLabel(140,46,'Vistos '+view.totals.seen+' · Capturados '+view.totals.caught+
    ' de '+view.totals.all+(view.totals.shinySeen?' · ✦ '+view.totals.shinyCaught+'/'+view.totals.shinySeen:''),8,MENU_UI.suave,[.5,.5]);
   info.setData('torre2-dex-totals',view.totals);
   const chip=(x,w,label,fn,key)=>this.button(x,46,w,16,label,()=>{fn();this.dexPage=0;this.dexScreen(state)},false,7).setData('torre2-dex-filter',key);
-  chip(352,92,DEX_SHOW_LABEL[F.show],()=>{F.show=cycle(DEX_SHOW,F.show)},'show');
-  chip(446,92,F.type?TYPE_LABEL[F.type]:'Tipo: todos',()=>{F.type=F.type===DEX_TYPES.at(-1)?null:cycle(DEX_TYPES,F.type||DEX_TYPES.at(-1))},'type');
-  chip(554,120,F.route===null?'Rota: todas':(STAGES[F.route]?.city||'Rota '+F.route),()=>{F.route=F.route===null?0:F.route>=8?null:F.route+1},'route');
+  chip(322,76,DEX_SHOW_LABEL[F.show],()=>{F.show=cycle(DEX_SHOW,F.show)},'show');
+  chip(402,76,F.type?TYPE_LABEL[F.type]:'Tipo: todos',()=>{F.type=F.type===DEX_TYPES.at(-1)?null:cycle(DEX_TYPES,F.type||DEX_TYPES.at(-1))},'type');
+  chip(482,76,F.habitat?HABITAT_LABEL[F.habitat]:'Habitat: todos',()=>{F.habitat=F.habitat===HABITATS.at(-1)?null:cycle(HABITATS,F.habitat||HABITATS.at(-1))},'habitat');
+  chip(578,100,F.route===null?'Rota: todas':(STAGES[F.route]?.city||'Rota '+F.route),()=>{F.route=F.route===null?0:F.route>=8?null:F.route+1},'route');
   if(!view.rows.length)this.uiLabel(320,180,'Nenhum Pokémon com esse filtro.',10,MENU_UI.tenue,[.5,.5],4);
   this.__torre2DexFilter={...F,count:filtered.length};
   this.uiSection(8,56,624,256);

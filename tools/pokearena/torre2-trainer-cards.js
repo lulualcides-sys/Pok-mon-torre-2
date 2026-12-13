@@ -616,6 +616,7 @@ export function extrasPage(scene,state,handlers){
  actions.push(['MISSÕES',handlers.missions,'badges']);
  actions.push(['TROCA',handlers.trade,'team']);
  actions.push(['INSTALAR APP',handlers.installApp,'fullscreen']);
+ actions.push([handlers.themeLabel?.()||'TEMA',handlers.theme,'fullscreen']);
  // Owner 2026-11-22: city missions (item 16) and the short tutorial (35).
  actions.push(['MISSÕES DA CIDADE',handlers.quests,'badges']);
  actions.push(['COMO JOGAR',handlers.tutorial,'dex']);

@@ -53,8 +53,8 @@ test('rivalries: families, both directions, party check',()=>{
  assert.ok(partyHasRivalry({friend:[{id:'electabuzz'}],foes:[{id:'magmar'}]}));
 });
 test('combat multipliers: small and campaign-side only',()=>{
- const strong={id:'charmander',uid:'u',potential:{hp:31,atk:31,def:31},heldItem:'charcoal',hiddenAbility:null};
- const weak={id:'charmander',uid:'u',potential:{hp:0,atk:0,def:0},hiddenAbility:null};
+ const strong={id:'charmander',uid:'u',nature:'hardy',potential:{hp:31,atk:31,def:31},heldItem:'charcoal',hiddenAbility:null};
+ const weak={id:'charmander',uid:'u',nature:'hardy',potential:{hp:0,atk:0,def:0},hiddenAbility:null};
  assert.ok(Math.abs(hpMultiplier(strong)-1.05)<1e-9);assert.ok(Math.abs(hpMultiplier(weak)-.95)<1e-9);
  assert.equal(hpMultiplier(strong,1),1,'opponents unchanged');
  const foe={member:{id:'onix'},side:1,types:['ROCK']};
@@ -63,7 +63,7 @@ test('combat multipliers: small and campaign-side only',()=>{
  const normal=damageMultiplier({member:strong,side:0,hpRatio:1,types:['FIRE']},foe,{tipo:'NORMAL'});
  assert.ok(Math.abs(normal-1.05)<1e-9,'item only for its type');
  assert.equal(damageMultiplier(foe,{member:{id:'pidgey'},side:1},{tipo:'ROCK'}),1,'foe vs foe untouched');
- const rival=damageMultiplier({member:{id:'magmar',potential:{hp:15.5,atk:15.5,def:15.5}},side:1},{member:{id:'electabuzz',uid:'e',potential:{hp:15,atk:15,def:15}},side:0},{tipo:'FIRE'});
+ const rival=damageMultiplier({member:{id:'magmar',nature:'hardy',potential:{hp:15.5,atk:15.5,def:15.5}},side:1},{member:{id:'electabuzz',uid:'e',nature:'hardy',potential:{hp:15,atk:15,def:15}},side:0},{tipo:'FIRE'});
  assert.ok(rival>1.09&&rival<1.12,'rivals +10%');
  const t={};installIndividuality(t);assert.equal(typeof t.__torre2Indiv.damage,'function');
  assert.equal(t.__torre2Indiv.hp({escena:{datos:{}}}),1,'outside the campaign: no change');
