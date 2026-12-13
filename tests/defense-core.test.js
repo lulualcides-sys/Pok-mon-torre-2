@@ -112,3 +112,16 @@ test('enemy kinds unlock with the wave number',()=>{
  assert.deepEqual(g.kindsFor(1),['normal']);assert.ok(g.kindsFor(2).includes('fast'));assert.ok(g.kindsFor(4).includes('flyer'));
  assert.ok(ENEMY_KINDS.tank.hp>1&&ENEMY_KINDS.fast.speed>1);assert.equal(g.nextWaveInfo().n,1);
 });
+test('a tower with a native kit fires the Pokémon real basic attack and has a native special',()=>{
+ const kit={lmb:{nombre:'Thunder Shock',forma:'proyectil',tipo:'ELECTRIC',dano:4.5,alcance:200,cd:.45,anim:'Shoot',hoja:'electro-?-s',variantes:['a','b'],hojaFin:'chispazo'},
+  q:{nombre:'Swift',forma:'burbujas',tipo:'NORMAL',dano:17,cd:6},e:{nombre:'Thunderbolt',forma:'rayo',tipo:'ELECTRIC',dano:13,cd:5},rmb:{nombre:'Quick Attack',forma:'dash',dano:0}};
+ const sp=towerSpec({...mon,kit});
+ assert.equal(sp.move,'Thunder Shock');assert.equal(sp.moveType,'ELECTRIC');assert.equal(sp.anim,'Shoot');assert.equal(sp.fin,'chispazo');
+ assert.equal(sp.special.name,'Swift');assert.ok(sp.special.dmg>0);
+ const g=new Defense({enemyPool:pool,rnd:seeded(3),energy:900,eff:(t)=>t==='ELECTRIC'?2:1});g.breakT=999;g.place(2,0,sp);
+ g.enemies.push(foe({x:5,hp:900,hpMax:900,row:2}));
+ let shot=null,spec=null;for(let i=0;i<400;i++){g.step(.05);for(const e of g.drain()){if(e.type==='shoot')shot=e;if(e.type==='special')spec=e}}
+ assert.ok(shot&&shot.move==='Thunder Shock');assert.ok(spec&&spec.name==='Swift');
+ assert.ok(g.enemies[0].hp<900);
+ g.shots.length||g.towers[0].cd>0;
+});

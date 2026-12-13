@@ -20,9 +20,12 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function towerSpec(def,stage=0){
  const s={hp:70,atk:1,def:1,vel:110,...def};
  const hp=Math.round(clamp(s.hp,20,300)*1.6);
- const dmg=Math.round(9*clamp(s.atk,.3,3)*(1+stage*.35));
- const every=Math.round(clamp(1.7*110/clamp(s.vel,40,260),.55,3)*100)/100;
- const ranged=String(s.rol||'').toUpperCase().includes('DISTANCIA');
+ const lm=s.kit?.lmb;
+ // With a native kit the tower fires the Pokémon's REAL basic attack (name,
+ // type, rate, range and projectile sheet); otherwise the stat-based fallback.
+ const dmg=lm?Math.round(clamp(Number(lm.dano)||4,1,40)*2.2*clamp(s.atk,.3,3)*(1+stage*.35)):Math.round(9*clamp(s.atk,.3,3)*(1+stage*.35));
+ const every=lm?Math.round(clamp((Number(lm.cd)||.5)*1.7,.6,3)*100)/100:Math.round(clamp(1.7*110/clamp(s.vel,40,260),.55,3)*100)/100;
+ const ranged=lm?((Number(lm.alcance)||0)>=120||String(s.rol||'').toUpperCase().includes('DISTANCIA')):String(s.rol||'').toUpperCase().includes('DISTANCIA');
  const range=ranged?COLS:4;
  let cost=Math.max(50,Math.round((dmg/every*7+hp/3)/5)*5);
  // Roles: sturdy walls, energy-making supports and regular shooters.
@@ -30,7 +33,12 @@ export function towerSpec(def,stage=0){
  let hp2=hp,dmg2=dmg,gen=null;
  if(role==='tank'){hp2=Math.round(hp*1.5);dmg2=Math.round(dmg*.6)}
  if(role==='support'){dmg2=Math.round(dmg*.5);gen={amount:20,every:8};cost=Math.max(50,Math.round(cost*.8/5)*5)}
- return {id:s.id||s.nombre||'?',types:[...(s.tipos||['NORMAL'])],hp:hp2,hpMax:hp2,dmg:dmg2,every,range,cost,baseCost:cost,ranged,armor:clamp(s.def,.5,2),role,gen,lvl:1};
+ // Second native move (HAB 3 / ULT / HAB 2) becomes a periodic lane-wide special.
+ const sm=[s.kit?.q,s.kit?.e,s.kit?.rmb].find(m=>m&&Number(m.dano)>0&&m.forma!=='dash');
+ const special=sm?{name:sm.nombre,type:sm.tipo,dmg:Math.round(clamp(sm.dano,1,60)*4*clamp(s.atk,.3,3)*(1+stage*.35)),
+  every:Math.round(clamp((Number(sm.cd)||6)*1.6,7,16)),hoja:sm.hoja||null,fin:sm.hojaFin||null,cd:0}:null;
+ return {id:s.id||s.nombre||'?',types:[...(s.tipos||['NORMAL'])],hp:hp2,hpMax:hp2,dmg:dmg2,every,range,cost,baseCost:cost,ranged,armor:clamp(s.def,.5,2),role,gen,lvl:1,
+  move:lm?.nombre||null,moveType:lm?.tipo||null,hoja:lm?.hoja||null,variantes:lm?.variantes||null,fin:lm?.hojaFin||null,anim:lm?.anim||'Attack',special};
 }
 // Wave n: how many enemies, how tough, how fast. Every 5th wave has a boss.
 export function waveSpec(n){
@@ -61,7 +69,7 @@ export class Defense{
  place(row,col,spec){
   const why=this.canPlace(row,col,spec);if(why)return {ok:false,reason:why};
   this.energy-=spec.cost;this.cooldowns[spec.id]=this.cooldownFor(spec);
-  const t={...spec,uid:this.nextId++,row,col,hp:spec.hpMax,cd:spec.every*.4,invested:spec.cost,genT:spec.gen?spec.gen.every*.6:0};
+  const t={...spec,uid:this.nextId++,row,col,hp:spec.hpMax,cd:spec.every*.4,invested:spec.cost,genT:spec.gen?spec.gen.every*.6:0,special:spec.special?{...spec.special,cd:spec.special.every*.6}:null};
   this.towers.push(t);return {ok:true,tower:t};
  }
  upgradeCost(t){return t&&t.lvl<MAX_LEVEL?Math.round(t.baseCost*.7*t.lvl/5)*5:null}
@@ -72,6 +80,7 @@ export class Defense{
   this.energy-=cost;t.invested+=cost;t.lvl++;
   t.dmg=Math.round(t.dmg*1.4);t.hpMax=Math.round(t.hpMax*1.3);t.hp=t.hpMax;t.every=Math.round(t.every*.9*100)/100;
   if(t.gen)t.gen={...t.gen,amount:Math.round(t.gen.amount*1.4)};
+  if(t.special)t.special={...t.special,dmg:Math.round(t.special.dmg*1.4)};
   this.events.push({type:'upgrade',row,col,lvl:t.lvl});return {ok:true,tower:t,cost};
  }
  sell(row,col){
@@ -151,7 +160,20 @@ export class Defense{
    const target=this.enemies.filter(e=>e.row===t.row&&e.x>t.col&&e.x-t.col<=t.range+.5&&(!e.flying||t.ranged)).sort((a,b)=>a.x-b.x)[0];
    if(!target)continue;
    t.cd=t.every;
-   this.shots.push({row:t.row,x:t.col+.6,dmg:t.dmg,type:t.types[0],speed:7,from:t.uid,air:t.ranged});
+   const hoja=t.hoja&&t.variantes?.length?t.hoja.replace('?',t.variantes[Math.floor(this.rnd()*t.variantes.length)%t.variantes.length]):t.hoja;
+   const sid=this.nextId++;
+   this.shots.push({id:sid,row:t.row,x:t.col+.6,dmg:t.dmg,type:t.moveType||t.types[0],speed:7,from:t.uid,air:t.ranged,hoja,fin:t.fin});
+   this.events.push({type:'shoot',uid:t.uid,row:t.row,col:t.col,move:t.move});
+  }
+  // Native second move: a lane-wide special every few seconds.
+  for(const t of this.towers){
+   const sp=t.special;if(!sp)continue;
+   sp.cd-=dt;if(sp.cd>0)continue;
+   const targets=this.enemies.filter(e=>e.row===t.row&&e.x>t.col&&(!e.flying||t.ranged));
+   if(!targets.length){sp.cd=0;continue}
+   sp.cd=sp.every;
+   for(const e of targets){const m=this.eff(sp.type||t.types[0],e.types);e.hp-=Math.max(1,Math.round(sp.dmg*m));this.applyStatus(e,sp.type,sp.dmg)}
+   this.events.push({type:'special',uid:t.uid,row:t.row,col:t.col,name:sp.name,tipo:sp.type,hoja:sp.hoja,fin:sp.fin,xs:targets.map(e=>e.x)});
   }
   // Shots fly right and hit the first enemy they reach.
   for(const s of this.shots){
@@ -160,7 +182,7 @@ export class Defense{
    if(hit){
     const m=this.eff(s.type,hit.types),d=Math.max(1,Math.round(s.dmg*m));
     hit.hp-=d;s.dead=true;this.applyStatus(hit,s.type,d);
-    this.events.push({type:'hit',row:s.row,x:s.x,mult:m});
+    this.events.push({type:'hit',row:s.row,x:s.x,mult:m,fin:s.fin});
    }else if(s.x>COLS+1)s.dead=true;
   }
   this.shots=this.shots.filter(s=>!s.dead);
