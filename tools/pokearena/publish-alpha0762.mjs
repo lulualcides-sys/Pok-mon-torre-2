@@ -127,6 +127,7 @@ const newModuleNames=[
  ['tools/pokearena/torre2-arena-follow.js','torre2/arena-follow.js'],
  // Pokédex filters (pure), imported by the campaign scene.
  ['tools/pokearena/torre2-dex-filter.js','torre2/dex-filter.js'],
+ ['tools/pokearena/torre2-dex-extra.js','torre2/dex-extra.js'],
  // Multiplayer by code (main menu): WebRTC link + emulated room server for
  // the base client's own 1v1 friendly match. Registered in main.js below.
  ['tools/pokearena/torre2-multiplayer-core.js','torre2/multiplayer-core.js'],

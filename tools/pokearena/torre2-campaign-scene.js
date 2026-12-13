@@ -16,6 +16,8 @@ import {sfx} from '../sonido.js';
 import {campoTexto} from '../campos.js';
 import {ensureDaily,missionProgress,claimDaily,DAILY_BONUS,claimDailyWithPoints,missionPoints,POINT_SHOP,shopItemState,buyWithPoints,POINTS_PER_MISSION,POINTS_BONUS} from './daily-missions.js';
 import {filterDexRows,paginate,cycle,DEX_SHOW,DEX_SHOW_LABEL,DEX_TYPES,TYPE_LABEL} from './dex-filter.js';
+import {HABITATS,HABITAT_LABEL,filterByHabitat,moveSheetRows,niceMove,regionGoals,dexTier,nextDexTier} from './dex-extra.js';
+import {FRLG_MACHINES,frlgKnownMoves,frlgUnlockLevel} from './frlg-learnsets.js';
 import {storyFor,markStorySeen,SPEAKERS} from './story.js';
 // Native graphics options (light mode). The 0.76.2 publisher exposes the base
 // client's calidad.js as globalThis.__torre2NativeGraphics; older clients have
@@ -2589,10 +2591,11 @@ create(){
   rows.forEach(([k,v],i)=>{const x=24+(i%2)*306,y=172+Math.floor(i/2)*21;
    nativeRect(g,x-6,y-10,296,19,i%4<2?0x12285a:0x0c1d46,5,.9);
    this.uiLabel(x,y,k,8,MENU_UI.suave,[0,.5],4);estrechar(this.uiLabel(x+282,y,v,9,'#ffffff',[1,.5],4),170)});
-  this.button(86,330,150,28,'◀ CARTÃO',()=>this.trainerCardScreen(state),false,9).setData('torre2-museum-back',true);
-  this.button(242,330,150,28,'SALÃO DA FAMA',()=>this.hallHistoryScreen(state),true,9).setData('torre2-museum-hall',true);
-  this.button(398,330,150,28,'CONQUISTAS',()=>this.achievementsScreen(state),true,9).setData('torre2-museum-achievements',true);
-  this.button(554,330,150,28,'TÍTULOS',()=>this.titlesScreen(state),true,9).setData('torre2-museum-titles',true);
+  this.button(80,330,112,28,'◀ CARTÃO',()=>this.trainerCardScreen(state),false,8).setData('torre2-museum-back',true);
+  this.button(200,330,112,28,'SALÃO DA FAMA',()=>this.hallHistoryScreen(state),true,8).setData('torre2-museum-hall',true);
+  this.button(320,330,112,28,'CONQUISTAS',()=>this.achievementsScreen(state),true,8).setData('torre2-museum-achievements',true);
+  this.button(440,330,112,28,'TÍTULOS',()=>this.titlesScreen(state),true,8).setData('torre2-museum-titles',true);
+  this.button(560,330,112,28,'METAS DEX',()=>this.dexGoalsScreen(state),true,8).setData('torre2-museum-goals',true);
   this.__torre2Museum={caught,legendaries:LEGENDARIES.filter(l=>(state.dexCaught||[]).includes(l.id)).length,events:(state.events3x3?.won||[]).length};
  }
  // Achievements computed only from the existing save (read-only).
@@ -4785,9 +4788,76 @@ create(){
     if(i<Math.min(chain.length,4)-1)L(x+56,232,'▶',8,MENU_UI.amarillo,[.5,.5]);
    });
   }else L(300,220,row.seen?'Não evolui':'???',8,MENU_UI.tenue);
-  const btn=this.button(320,290,180,26,'◀ FECHAR',close,false,9).setDepth(D+6).setData('torre2-dex-detail-close',true);
+  const btn=this.button(230,290,170,26,'◀ FECHAR',close,false,9).setDepth(D+6).setData('torre2-dex-detail-close',true);
   this.children.list.slice(-3).forEach(o=>{if(o!==btn){o.setDepth?.(D+5);o.setData?.('torre2-dex-detail-ui',true)}});
   keep(btn);
+  if(row.seen){
+   const mv=this.button(410,290,170,26,'GOLPES',()=>{close();this.dexMoves(state,row)},true,9).setDepth(D+6).setData('torre2-dex-moves-open',row.id);
+   this.children.list.slice(-3).forEach(o=>{if(o!==mv){o.setDepth?.(D+5);o.setData?.('torre2-dex-detail-ui',true)}});
+   keep(mv);
+  }
+ }
+ // Move sheet of one species: level-up moves and the shop TMs it can learn,
+ // ticked when the player's best Pokémon of that species already has them.
+ dexMoves(state,row){
+  const D=9000,objs=[];const keep=o=>{if(o)objs.push(o);return o};
+  const close=()=>{objs.forEach(o=>o?.active&&o.destroy());this.children.list
+   .filter(o=>o.getData?.('torre2-dex-detail-ui')).forEach(o=>o.destroy())};
+  keep(this.add.zone(320,180,640,360).setDepth(D).setInteractive().setData('torre2-dex-moves',row.id));
+  const g=keep(this.add.graphics().setDepth(D+1));
+  g.fillStyle(0x020814,.88).fillRect(0,0,640,360);
+  nativeMarco(g,40,24,560,292,'panel',{borde:MENU_UI.panelLuz});
+  const L=(x,y,t,sz,c,o=[0,.5])=>keep(this.uiLabel(x,y,t,sz,c,o,D+4));
+  const owned=[...(state.team||[]),...(state.box||[])].filter(m=>m?.id===row.id);
+  const best=owned.reduce((n,m)=>Math.max(n,Number(m.level)||0),0);
+  const taught=owned.flatMap(m=>m.tmMoves||[]);
+  const tmMoves=new Set(MART_ITEMS.filter(i=>i.kind==='tm').map(i=>i.id.slice(3)));
+  const levelMoves=frlgKnownMoves(row.id).map(name=>({name,level:frlgUnlockLevel(row.id,name)})).filter(m=>Number.isInteger(m.level));
+  const machines=(FRLG_MACHINES[row.id]||[]).filter(m=>tmMoves.has(m));
+  const sheet=moveSheetRows({levelMoves,machines,bestLevel:best,taught:taught.map(m=>String(m).toLowerCase().replace(/[^a-z0-9]+/g,'-'))});
+  L(320,40,String(row.name).toUpperCase()+' · GOLPES',12,MENU_UI.amarillo,[.5,.5]);
+  L(320,58,best?'Seu melhor '+String(row.name)+': Nv '+best:'Você ainda não tem esse Pokémon (✔ = golpe já aprendido).',8,MENU_UI.suave,[.5,.5]);
+  const col=(x,title,rows)=>{
+   L(x,78,title,9,MENU_UI.amarillo);
+   rows.slice(0,11).forEach((r,i)=>{const y=94+i*17;
+    nativeRect(g,x-4,y-8,262,16,i%2?0x0c1d46:0x12285a,4,.9);
+    L(x,y,(r.learned?'✔ ':'· ')+niceMove(r.name),8,r.learned?'#9ff0bf':'#ffffff');
+    L(x+254,y,r.source==='level'?'Nv '+r.level:'TM',8,r.learned?'#9ff0bf':MENU_UI.suave,[1,.5]);
+   });
+   if(rows.length>11)L(x,94+11*17,'+'+(rows.length-11)+' golpes',7,MENU_UI.tenue);
+   if(!rows.length)L(x,100,'Nenhum.',8,MENU_UI.tenue);
+  };
+  col(54,'Por nível',sheet.filter(r=>r.source==='level'));
+  col(322,'TMs da loja',sheet.filter(r=>r.source==='machine'));
+  const btn=this.button(320,296,170,24,'◀ FECHAR',close,false,9).setDepth(D+6).setData('torre2-dex-moves-close',true);
+  this.children.list.slice(-3).forEach(o=>{if(o!==btn){o.setDepth?.(D+5);o.setData?.('torre2-dex-detail-ui',true)}});
+  keep(btn);
+  this.__torre2DexMoves={id:row.id,levelMoves:levelMoves.length,machines:machines.length,best};
+ }
+ // Pokédex goals per region (campaign city) plus the national tiers.
+ dexGoalsScreen(state){
+  this.children.removeAll(true);this.backdrop();
+  this.screenBanner(20,300,'Metas da Pokédex','dex');
+  const caught=new Set(state.dexCaught||[]);
+  const byStage={};
+  for(let st=0;st<=8;st++){try{byStage[st]=wildAvailability(st).wild||[]}catch{byStage[st]=[]}}
+  const goals=regionGoals(byStage,caught,st=>STAGES[st]?.city||'Kanto');
+  const g=this.add.graphics().setDepth(2);
+  this.uiSection(10,42,620,282);
+  const tier=dexTier(caught.size),next=nextDexTier(caught.size);
+  this.uiLabel(24,58,'Kanto: '+caught.size+'/151 capturados · '+(tier?'Medalha '+tier:'sem medalha')+
+   (next?' · faltam '+next.need+' para '+next.name:' · completa!'),9,tier?MENU_UI.amarillo:'#ffffff',[0,.5],4).setData('torre2-dex-tier',tier||'');
+  goals.forEach((r,i)=>{
+   const col=i%2,row=Math.floor(i/2),x=22+col*304,y=76+row*46;
+   nativeRect(g,x,y,296,40,r.complete?0x50cc84:MENU_UI.panelBorde,6);nativeRect(g,x+2,y+2,292,36,0x0a1a46,5);
+   this.uiLabel(x+10,y+12,r.city,9,r.complete?'#9ff0bf':'#ffffff',[0,.5],4);
+   this.uiLabel(x+286,y+12,r.caught+'/'+r.total+(r.complete?' ✔':''),9,r.complete?'#9ff0bf':MENU_UI.amarillo,[1,.5],4);
+   nativeRect(g,x+10,y+24,276,8,0x081232,3);
+   if(r.total)nativeRect(g,x+10,y+24,Math.max(2,Math.round(276*r.caught/r.total)),8,r.complete?0x50cc84:MENU_UI.oro,3);
+  });
+  this.__torre2DexGoals={goals,caught:caught.size,tier};
+  this.button(110,334,170,28,'◀ MUSEU',()=>this.museumScreen(state),false,9).setData('torre2-goals-back',true);
+  this.button(530,334,170,28,'POKÉDEX',()=>this.dexScreen(state),true,9);
  }
  // Campaign stages whose tall grass has this species (Pokédex route filter).
  dexRoutesOf(id){
@@ -4805,20 +4875,22 @@ create(){
   // 24 per page (6×4 grid). Page boundaries match the previous list layout
   // for every species that the T25 regression checks (Mr. Mime / Mew).
   // Filters (owner list item 22): show caught/seen/missing, one type, one route.
-  const F=this.dexFilter||(this.dexFilter={show:'all',type:null,route:null});
+  const F=this.dexFilter||(this.dexFilter={show:'all',type:null,route:null,habitat:null});
+  if(F.habitat===undefined)F.habitat=null;
   const full=kantoDexPageModel(state,KANTO_DEX,supported,0,9999);
-  const filtered=filterDexRows(full.rows,F,id=>kantoTypes(id),id=>this.dexRoutesOf(id));
+  const filtered=filterByHabitat(filterDexRows(full.rows,F,id=>kantoTypes(id),id=>this.dexRoutesOf(id)),F.habitat,id=>kantoTypes(id));
   const pg=paginate(filtered,this.dexPage||0,24);
   const view={...pg,totals:full.totals};
   this.dexPage=view.page;
   this.screenBanner(20,330,'Pokédex de Kanto','dex');
-  const info=this.uiLabel(150,46,'Vistos '+view.totals.seen+' · Capturados '+view.totals.caught+
+  const info=this.uiLabel(140,46,'Vistos '+view.totals.seen+' · Capturados '+view.totals.caught+
    ' de '+view.totals.all+(view.totals.shinySeen?' · ✦ '+view.totals.shinyCaught+'/'+view.totals.shinySeen:''),8,MENU_UI.suave,[.5,.5]);
   info.setData('torre2-dex-totals',view.totals);
   const chip=(x,w,label,fn,key)=>this.button(x,46,w,16,label,()=>{fn();this.dexPage=0;this.dexScreen(state)},false,7).setData('torre2-dex-filter',key);
-  chip(352,92,DEX_SHOW_LABEL[F.show],()=>{F.show=cycle(DEX_SHOW,F.show)},'show');
-  chip(446,92,F.type?TYPE_LABEL[F.type]:'Tipo: todos',()=>{F.type=F.type===DEX_TYPES.at(-1)?null:cycle(DEX_TYPES,F.type||DEX_TYPES.at(-1))},'type');
-  chip(554,120,F.route===null?'Rota: todas':(STAGES[F.route]?.city||'Rota '+F.route),()=>{F.route=F.route===null?0:F.route>=8?null:F.route+1},'route');
+  chip(322,76,DEX_SHOW_LABEL[F.show],()=>{F.show=cycle(DEX_SHOW,F.show)},'show');
+  chip(402,76,F.type?TYPE_LABEL[F.type]:'Tipo: todos',()=>{F.type=F.type===DEX_TYPES.at(-1)?null:cycle(DEX_TYPES,F.type||DEX_TYPES.at(-1))},'type');
+  chip(482,76,F.habitat?HABITAT_LABEL[F.habitat]:'Habitat: todos',()=>{F.habitat=F.habitat===HABITATS.at(-1)?null:cycle(HABITATS,F.habitat||HABITATS.at(-1))},'habitat');
+  chip(578,100,F.route===null?'Rota: todas':(STAGES[F.route]?.city||'Rota '+F.route),()=>{F.route=F.route===null?0:F.route>=8?null:F.route+1},'route');
   if(!view.rows.length)this.uiLabel(320,180,'Nenhum Pokémon com esse filtro.',10,MENU_UI.tenue,[.5,.5],4);
   this.__torre2DexFilter={...F,count:filtered.length};
   this.uiSection(8,56,624,256);
