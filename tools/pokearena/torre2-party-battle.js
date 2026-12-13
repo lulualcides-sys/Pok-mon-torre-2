@@ -1,3 +1,4 @@
+import {installStatusCallouts} from './status-callouts.js';
 import {createTrainerStrategy,chooseTrainerSwitch,pressureGymLeaderInput} from './trainer-strategy.js';
 import {improveGymLeaderLoadout} from './gym-leader-loadouts.js';
 import {gen3Effectiveness} from './gen3-types.js';
@@ -169,6 +170,7 @@ export function installPartyBattle(scene){
  // Side-of-sprite ATK ±20% only when the actual species modifier applies.
  // The weather status overlay is cosmetic and never touches the damage path.
  installWeatherStatusFloat(scene,weather,actors,party);
+ installStatusCallouts(scene);
  // Prevent oversize native move names from covering Weezing or the HP HUD.
  // This only adjusts Text display size, never the actual attacks or their VFX.
  const campaignLabelGuard=installCampaignMoveLabelGuard(scene,actors);

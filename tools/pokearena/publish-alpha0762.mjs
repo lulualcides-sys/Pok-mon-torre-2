@@ -135,6 +135,7 @@ const newModuleNames=[
  ['tools/pokearena/torre2-defense-scene.js','torre2/defense-scene.js'],
  ['tools/pokearena/torre2-fx-preview-scene.js','torre2/fx-preview-scene.js'],
  ['tools/pokearena/torre2-boss-entrance.js','torre2/boss-entrance.js'],
+ ['tools/pokearena/torre2-status-callouts.js','torre2/status-callouts.js'],
  // Multiplayer by code (main menu): WebRTC link + emulated room server for
  // the base client's own 1v1 friendly match. Registered in main.js below.
  ['tools/pokearena/torre2-multiplayer-core.js','torre2/multiplayer-core.js'],
