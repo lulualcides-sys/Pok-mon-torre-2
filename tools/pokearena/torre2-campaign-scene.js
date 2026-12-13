@@ -39,7 +39,7 @@ import {isLeagueFight,inLeague,LEAGUE_LOCKED,trainerRecord,readCampaign,createPl
  startSilphBattle,resolveSilphBattle,sendTrade,previewTrade,receiveTrade,kantoTypes,
  startTowerBattle,resolveTowerBattle,currentTowerFloor,startEventBattle,resolveEventBattle,startCustomBattle,resolveCustomBattle} from './campaign-core.js';
 import {favoriteMember,toggleFavorite} from './world.js';
-import {ALL_QUESTS,rollRareQuest,RARE_CHANCE,QUESTS,CITY_NAMES,objectiveText,questState,questProgress,acceptQuest,claimQuest,questSummary,rewardText} from './npc-quests.js';
+import {ARC_QUESTS,arcSummary,ALL_QUESTS,rollRareQuest,RARE_CHANCE,QUESTS,CITY_NAMES,objectiveText,questState,questProgress,acceptQuest,claimQuest,questSummary,rewardText} from './npc-quests.js';
 import {buildLookTexture,playerLookId,readLook,saveLook,cycleLook,lookLabel,defaultLook} from './trainer-look.js';
 import {cycleRule,ruleLabel,customState,startSeries,abandonSeries,seriesReward,CUSTOM_DIFFICULTY,eligibleIndices} from './custom-battles.js';
 import {rewardTier,EVENTS_3X3,ROCKET_EVENTS,ALL_EVENTS,eventStatus,eventTeam,battleWeatherRoll,WEATHER_INTRO} from './battle-events.js';
@@ -1655,7 +1655,7 @@ create(){
   this.screenBanner(20,320,'Missões da cidade','badges');
   this.uiLabel(320,46,'Fale com os NPCs, aceite a missão e volte para entregar · '+sum.done+'/'+sum.total+' feitas'+(sum.ready?' · '+sum.ready+' prontas!':''),7,sum.ready?'#9ff0bf':MENU_UI.suave,[.5,.5]);
   const order={ready:0,active:1,available:2,done:3,locked:4};
-  const shown=ALL_QUESTS.map(q=>({q,st:questState(cur,q,ctx)})).filter(x=>x.st!=='locked').sort((a,b)=>order[a.st]-order[b.st]||Number(!!b.q.rare)-Number(!!a.q.rare)||a.q.stage-b.q.stage);
+  const shown=ALL_QUESTS.map(q=>({q,st:questState(cur,q,ctx)})).filter(x=>x.st!=='locked').sort((a,b)=>order[a.st]-order[b.st]||Number(!!b.q.rare)-Number(!!a.q.rare)||Number(!!b.q.arc)-Number(!!a.q.arc)||a.q.stage-b.q.stage);
   const locked=QUESTS.filter(q=>questState(cur,q,ctx)==='locked').length;
   const per=6,pages=Math.max(1,Math.ceil(shown.length/per)),page=Math.min(pages-1,Math.max(0,this.__torre2QuestPage|0));
   const g=this.add.graphics().setDepth(3);
@@ -1667,7 +1667,8 @@ create(){
    if(q.rare)g.fillStyle(0xffd23f,.12).fillRect(x+3,y+3,w-6,h-6);
    this.npcSprite(spriteIdForTrainer(q.sprite),x+26,y+68,1.9,5);
    this.uiLabel(x+52,y+13,q.npc,9,MENU_UI.amarillo,[0,.5],5);
-   const tag=this.uiLabel(x+w-8,y+13,q.rare?'★ MISSÃO RARA':CITY_NAMES[q.stage],q.rare?7:6,q.rare?'#ffd23f':MENU_UI.suave,[1,.5],5);
+   const tag=this.uiLabel(x+w-8,y+13,q.rare?'★ MISSÃO RARA':q.arc?'HISTÓRIA · cap. '+q.chapter+'/4':CITY_NAMES[q.stage],q.rare?7:6,q.rare?'#ffd23f':q.arc?'#e8c8ff':MENU_UI.suave,[1,.5],5);
+   if(q.arc)tag.setData('torre2-quest-arc',q.id);
    if(q.rare)tag.setData('torre2-quest-rare',q.id);
    estrechar(this.uiLabel(x+52,y+29,st==='available'?'“'+q.line+'”':objectiveText(q),7,st==='available'?'#dcf4fb':'#ffffff',[0,.5],5),w-60);
    const n=questProgress(cur,q,ctx);
@@ -1676,11 +1677,11 @@ create(){
    else if(st==='available')estrechar(this.uiLabel(x+52,y+45,objectiveText(q),7,'#ffe08a',[0,.5],5),w-60);
    estrechar(this.uiLabel(x+52,y+60,'Prêmio: '+rewardText(q.reward,k=>HELD_ITEMS[k]?.name||k),7,'#9ff0bf',[0,.5],5),st==='done'?w-60:w-150);
    if(st==='available')this.button(x+w-48,y+62,80,18,'ACEITAR',()=>{const next=acceptQuest(readCampaign()||cur,q.id);if(next&&save(next)){this.campaignNotice(q.npc+': “'+q.line+'”','#ffe08a');this.questsScreen(next)}},true,7).setData('torre2-quest-accept',q.id);
-   else if(st==='ready')this.button(x+w-48,y+62,80,18,'ENTREGAR',()=>{const next=claimQuest(readCampaign()||cur,q.id,ctx);if(next&&save(next)){this.campaignNotice(q.npc+': Obrigado! '+rewardText(q.reward,k=>HELD_ITEMS[k]?.name||k),'#9ff0bf');this.questsScreen(next)}},true,7).setData('torre2-quest-claim',q.id);
+   else if(st==='ready')this.button(x+w-48,y+62,80,18,'ENTREGAR',()=>{const next=claimQuest(readCampaign()||cur,q.id,ctx);if(next&&save(next)){this.campaignNotice(q.npc+': '+(q.after||'Obrigado!')+' · '+rewardText(q.reward,k=>HELD_ITEMS[k]?.name||k),'#9ff0bf');this.questsScreen(next)}},true,7).setData('torre2-quest-claim',q.id);
    else if(st==='done')this.uiLabel(x+w-12,y+62,'✓ FEITA',8,'#9ff0bf',[1,.5],5);
    else this.uiLabel(x+w-12,y+62,'EM ANDAMENTO',7,'#7ab3f5',[1,.5],5);
   });
-  this.uiLabel(320,320,(locked?locked+' missões novas nas próximas cidades · ':'')+'Missões RARAS: '+Math.round(RARE_CHANCE*100)+'% de chance a cada mapa novo ('+sum.rareDone+'/'+(ALL_QUESTS.length-QUESTS.length)+' feitas)',7,MENU_UI.suave,[.5,.5]);
+  this.uiLabel(320,320,(locked?locked+' missões novas nas próximas cidades · ':'')+'Histórias: '+arcSummary(cur).filter(a=>a.complete).length+'/'+arcSummary(cur).length+' · RARAS: '+Math.round(RARE_CHANCE*100)+'% por mapa novo ('+sum.rareDone+'/'+(ALL_QUESTS.length-QUESTS.length-ARC_QUESTS.length)+')',7,MENU_UI.suave,[.5,.5]);
   const go=d=>{this.__torre2QuestPage=(page+d+pages)%pages;this.questsScreen(readCampaign()||cur)};
   this.button(150,340,110,24,'◀ PÁGINA',()=>go(-1),false,8).setData('torre2-quests-prev',true);
   this.button(320,340,200,24,'◀ VOLTAR',()=>this.renderCampaign(readCampaign()||cur)).setData('torre2-quests-back',true);

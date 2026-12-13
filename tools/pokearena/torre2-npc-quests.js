@@ -107,7 +107,41 @@ export const RARE_QUESTS=Object.freeze([
  R('r11','fuji','Sr. Fuji (raro)','Dez vitórias de rivalidade mostram um coração forte.','rivalry',10,{},{items:{masterball:1},money:20000}),
  R('r12','clerk','Dono da Loja de Departamentos','Junte 25 itens de batalha diferentes. Pago muito bem!','held',25,{},{money:60000,items:{masterball:1}})
 ]);
-export const ALL_QUESTS=Object.freeze([...QUESTS,...RARE_QUESTS]);
+// --- Story arcs (owner list 2, item 12): long questlines of recurring characters.
+// Each chapter is a normal mission (same engine, same save), unlocked only after
+// the previous chapter was delivered; `after` is what the character says then.
+const A=(arc,arcName,chapter,stage,sprite,npc,line,after,kind,goal,extra,reward)=>Object.freeze({
+ id:arc+'-'+chapter,arc,arcName,chapter,requires:chapter>1?arc+'-'+(chapter-1):null,stage,sprite,npc,line,after,kind,goal,...extra,reward});
+export const ARC_QUESTS=Object.freeze([
+ // Bill's field research.
+ A('bill','Pesquisa do Bill',1,1,'bill','Bill','Preciso de dados de campo. Comece vendo 25 espécies diferentes!','Ótimo! Meu mapa de Kanto já está ganhando cor.','dexSeen',25,{},{money:1500,items:{greatball:3}}),
+ A('bill','Pesquisa do Bill',2,2,'bill','Bill','Agora quero amostras: capture 35 espécies para a minha base de dados.','Com isso eu consigo ligar o PC de Cerulean ao resto de Kanto.','dexCaught',35,{},{money:3000,items:{superpotion:5}}),
+ A('bill','Pesquisa do Bill',3,4,'bill','Bill','Um teste de resistência: tenha um Pokémon no Nv 30 para eu medir o crescimento.','Os números fecham! Pokémon crescem de forma admirável.','level',30,{},{money:5000,items:{stardust:1}}),
+ A('bill','Pesquisa do Bill',4,6,'bill','Bill','Capítulo final: complete 80 espécies e a pesquisa vira um livro.','Vou dedicar o primeiro capítulo a você. Obrigado, parceiro!','dexCaught',80,{},{money:12000,items:{ultraball:8,bigpearl:1}}),
+ // The Team Rocket deserter.
+ A('rocket','O Desertor da Equipe Rocket',1,0,'rocket','Recruta Rocket','Cansei de roubar Pokémon... Vença 4 batalhas para me provar que vale a pena sair.','Você luta com o coração. Talvez eu devesse mesmo sair.','wins',4,{},{money:1000,items:{potion:5}}),
+ A('rocket','O Desertor da Equipe Rocket',2,3,'rocket','Recruta Rocket','Fugi, mas eles me procuram. Fique forte: vença 12 batalhas.','Eles recuaram por enquanto. Valeu pela cobertura!','wins',12,{},{money:3000,items:{greatball:5}}),
+ A('rocket','O Desertor da Equipe Rocket',3,5,'rocket','Ex-recruta Rocket','Sei onde fica o Silph Co. Prove sua força: vença 1 evento 3x3.','Com um aliado assim, a Equipe Rocket não tem chance.','events',1,{},{money:6000,items:{fullheal:3}}),
+ A('rocket','O Desertor da Equipe Rocket',4,7,'rocket','Ex-recruta Rocket','Giovanni é a última sombra. Chegue com 7 insígnias e eu te passo o que sei.','Giovanni cairá. Eu me redimo ajudando treinadores como você.','badges',7,{},{money:15000,items:{pearl:3}}),
+ // The fisherman and the Magikarp.
+ A('fish','O Pescador e o Magikarp',1,1,'fisherman','Pescador Nico','Quero provar que Magikarp é o melhor! Mostre um para mim.','Viu só? Olhe o brilho nos olhos dele!','have',1,{species:'magikarp'},{money:800,items:{pokeball:5}}),
+ A('fish','O Pescador e o Magikarp',2,2,'fisherman','Pescador Nico','A paciência recompensa. Treine até um Pokémon chegar ao Nv 20.','Nada é mais lindo do que um treino bem feito.','level',20,{},{money:2000,items:{superpotion:4}}),
+ A('fish','O Pescador e o Magikarp',3,4,'fisherman','Pescador Nico','Meu sonho é ver um Gyarados. Mostre um para mim!','Que fúria! Que beleza! Meu Magikarp ainda vai chegar lá.','have',1,{species:'gyarados'},{money:5000,items:{ultraball:4}}),
+ A('fish','O Pescador e o Magikarp',4,6,'fisherman','Pescador Nico','Para fechar: tenha 4 Pokémon de Água e eu te entrego meu tesouro de pescaria.','Sempre soube que você seria um mestre da água!','haveType',4,{type:'WATER'},{money:9000,items:{pearl:2,stardust:1}}),
+ // Oak's Pokédex.
+ A('oak','O Sonho do Professor Carvalho',1,0,'oak','Prof. Carvalho','Minha Pokédex precisa crescer. Capture 15 espécies!','Excelente! O laboratório já está animado.','dexCaught',15,{},{money:1500,items:{pokeball:8}}),
+ A('oak','O Sonho do Professor Carvalho',2,2,'oak','Prof. Carvalho','Agora 40 espécies. Cada registro conta uma história.','Cada Pokémon aqui é uma página nova do meu caderno.','dexCaught',40,{},{money:4000,items:{greatball:6}}),
+ A('oak','O Sonho do Professor Carvalho',3,5,'oak','Prof. Carvalho','Preciso de um Pokémon de 3 estrelas de potencial para estudar talento.','Talento puro! Vou publicar este estudo.','stars',3,{},{money:8000,items:{bigpearl:1}}),
+ A('oak','O Sonho do Professor Carvalho',4,8,'oak','Prof. Carvalho','Capture 120 espécies e a minha Pokédex será quase um livro completo.','Quase lá! O resto você completa, treinador.','dexCaught',120,{},{money:25000,items:{ultraball:12,starpiece:1}}),
+ // Nurse Joy's hospital.
+ A('joy','O Hospital da Enfermeira Joy',1,0,'nurse','Enfermeira Joy','O Centro está lotado. Vença 3 batalhas e traga treinadores saudáveis!','Obrigada! Menos pacientes, mais tempo para o café.','wins',3,{},{money:800,items:{potion:6}}),
+ A('joy','O Hospital da Enfermeira Joy',2,3,'nurse','Enfermeira Joy','Estoque baixo de remédios. Tenha 50 dólares... digo, $4000, para o fundo do hospital.','O fundo do Centro agradece a doação!','money',4000,{},{money:1000,items:{fullheal:4}}),
+ A('joy','O Hospital da Enfermeira Joy',3,5,'nurse','Enfermeira Joy','Um Pokémon bem cuidado cresce forte. Mostre um Pokémon no Nv 35.','Cuidado e treino sempre andam juntos.','level',35,{},{money:6000,items:{superpotion:8}}),
+ A('joy','O Hospital da Enfermeira Joy',4,7,'nurse','Enfermeira Joy','Última etapa: veja 100 espécies para o atlas do hospital.','O atlas ficou lindo! Aqui está o carinho do Centro Pokémon.','dexSeen',100,{},{money:14000,items:{pearl:2,stardust:2}})
+]);
+export const ARCS=Object.freeze([...new Set(ARC_QUESTS.map(q=>q.arc))].map(id=>{
+ const ch=ARC_QUESTS.filter(q=>q.arc===id);return Object.freeze({id,name:ch[0].arcName,npc:ch[0].npc,chapters:ch.length})}));
+export const ALL_QUESTS=Object.freeze([...QUESTS,...ARC_QUESTS,...RARE_QUESTS]);
 // Rolls 3% ONCE per new map (campaign stage) reached since the last check
 // (owner 2026-11-22: "a cada mapa, se não fica muito fácil"). A save seen for
 // the first time only records its current map. One rare mission at a time.
@@ -125,7 +159,8 @@ export function rollRareQuest(s,random=Math.random){
  return {state:{...s,npcQuests:{...nq,accepted:nq.accepted||{},done,rare:appeared?[...rare,appeared]:rare,rareStage:Math.max(checked,stage)}},appeared};
 }
 // Stage 9 means "after the League". Rare missions exist only once rolled.
-export function questUnlocked(s,q){if(q.rare)return list(s?.npcQuests?.rare).includes(q.id);return q.stage<=8?(Number(s?.stage)||0)>=q.stage||!!s?.champion:!!s?.champion}
+export function questUnlocked(s,q){if(q.rare)return list(s?.npcQuests?.rare).includes(q.id);
+ if(q.requires&&!list(s?.npcQuests?.done).includes(q.requires))return false;return q.stage<=8?(Number(s?.stage)||0)>=q.stage||!!s?.champion:!!s?.champion}
 const party=s=>[...list(s?.team),...list(s?.box)].filter(Boolean);
 const uids=s=>party(s).map(m=>m.uid).filter(u=>typeof u==='string');
 export function questBaseline(s){return {wins:Number(s?.wins)||0,uids:uids(s)}}
@@ -167,7 +202,8 @@ export function acceptQuest(s,id){
 }
 export function rewardText(r,heldName=k=>k){
  const parts=[];if(r?.money)parts.push('$'+r.money);
- const names={potion:'Poção',superpotion:'Super Poção',pokeball:'Poké Ball',greatball:'Great Ball',ultraball:'Ultra Ball',masterball:'Master Ball'};
+ const names={potion:'Poção',superpotion:'Super Poção',pokeball:'Poké Ball',greatball:'Great Ball',ultraball:'Ultra Ball',masterball:'Master Ball',
+  fullheal:'Cura Total',stardust:'Pó Estelar',pearl:'Pérola',bigpearl:'Pérola Grande',starpiece:'Frag. Estelar',nugget:'Pepita'};
  for(const [k,n] of Object.entries(r?.items||{}))parts.push(n+'× '+(names[k]||k));
  if(r?.held)parts.push(heldName(r.held));
  return parts.join(' · ');
@@ -193,4 +229,13 @@ export function questSummary(s,ctx={}){
  const rare=RARE_QUESTS.map(q=>questState(s,q,ctx));
  return {rareOpen:rare.filter(x=>x==='available'||x==='active'||x==='ready').length,rareDone:rare.filter(x=>x==='done').length,total:QUESTS.length,done:states.filter(x=>x==='done').length,ready:states.filter(x=>x==='ready').length,
   available:states.filter(x=>x==='available').length,active:states.filter(x=>x==='active').length};
+}
+
+// Progress of every story arc: chapters delivered, the current chapter and whether it is finished.
+export function arcSummary(s){
+ const done=list(s?.npcQuests?.done);
+ return ARCS.map(a=>{
+  const ch=ARC_QUESTS.filter(q=>q.arc===a.id),delivered=ch.filter(q=>done.includes(q.id)).length;
+  return {id:a.id,name:a.name,npc:a.npc,chapters:ch.length,delivered,complete:delivered===ch.length,current:ch[delivered]||null};
+ });
 }
