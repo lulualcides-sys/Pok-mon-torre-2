@@ -129,6 +129,8 @@ const newModuleNames=[
  ['tools/pokearena/torre2-dex-filter.js','torre2/dex-filter.js'],
  ['tools/pokearena/torre2-dex-extra.js','torre2/dex-extra.js'],
  ['tools/pokearena/torre2-themes.js','torre2/themes.js'],
+ ['tools/pokearena/torre2-defense-core.js','torre2/defense-core.js'],
+ ['tools/pokearena/torre2-defense-scene.js','torre2/defense-scene.js'],
  // Multiplayer by code (main menu): WebRTC link + emulated room server for
  // the base client's own 1v1 friendly match. Registered in main.js below.
  ['tools/pokearena/torre2-multiplayer-core.js','torre2/multiplayer-core.js'],
@@ -630,13 +632,13 @@ if(baseAlpha==='1.4.1'){
  // Owner request 2026-12-12: 8-player CPU tournament (offline, no save access).
  const torMenu='{id:"arena",txt:"ARENA",escena:"preparar",ico:"espadas"},{id:"survivors",txt:"SURVIVORS",ico:"llama"}';
  exactly(ti,torMenu,'tournament menu anchor');
- ti=ti.replace(torMenu,torMenu+',{id:"torneo",txt:"TOURNAMENT",ico:"corona"}');
+ ti=ti.replace(torMenu,torMenu+',{id:"torneo",txt:"TOURNAMENT",ico:"corona"},{id:"defesa",txt:"BASE DEFENSE",ico:"torre"}');
  const torHandler='if(o.id==="survivors")return this.abrirSurvivors();';
  exactly(ti,torHandler,'tournament menu handler');
- ti=ti.replace(torHandler,torHandler+'if(o.id==="torneo")return this.abrirTorneo();');
+ ti=ti.replace(torHandler,torHandler+'if(o.id==="torneo")return this.abrirTorneo();if(o.id==="defesa")return this.abrirDefesa();');
  const torMethod='abrirSurvivors(){';
  exactly(ti,torMethod,'tournament method anchor');
- ti=ti.replace(torMethod,'abrirTorneo(){elegirVarios(this,{n:3,titulo:k=>"TOURNAMENT · PICK POKÉMON "+(k+1)+"/3",previos:[],puede:id=>desbloqueado(id),alElegir:ids=>{const yo=esTactil()?"tactil":padsVivos()[0]??"kbm";this.scene.start("torneo",{equipo:ids,mandos:[yo,yo==="pad0"?"pad1":"pad0"]})}})}'+torMethod);
+ ti=ti.replace(torMethod,'abrirTorneo(){elegirVarios(this,{n:3,titulo:k=>"TOURNAMENT · PICK POKÉMON "+(k+1)+"/3",previos:[],puede:id=>desbloqueado(id),alElegir:ids=>{const yo=esTactil()?"tactil":padsVivos()[0]??"kbm";this.scene.start("torneo",{equipo:ids,mandos:[yo,yo==="pad0"?"pad1":"pad0"]})}})}'+'abrirDefesa(){elegirVarios(this,{n:5,titulo:k=>"BASE DEFENSE · PICK POKÉMON "+(k+1)+"/5",previos:[],puede:id=>desbloqueado(id),alElegir:ids=>this.scene.start("defesa",{equipo:ids})})}'+torMethod);
  const cmbFile=path.join(dest,'escenas/combate.js');
  let cmb=await read(cmbFile);
  const cmbExit='salir(){this.soltarTiempo();if(this.datos.johtoLab)';
@@ -649,7 +651,7 @@ if(baseAlpha==='1.4.1'){
  const reg='Seleccion,JohtoLab,Combate';
  exactly(mainJs,imp,'main JohtoLab import');
  exactly(mainJs,reg,'main scene list');
- mainJs=mainJs.replace(imp,imp+'import{Torneo}from"./torre2/torneo-scene.js";').replace(reg,'Seleccion,JohtoLab,Torneo,Combate');
+ mainJs=mainJs.replace(imp,imp+'import{Torneo}from"./torre2/torneo-scene.js";import{Defesa}from"./torre2/defense-scene.js";').replace(reg,'Seleccion,JohtoLab,Torneo,Defesa,Combate');
  await fs.writeFile(mainFile,mainJs);
  await fs.writeFile(tFile,ti);
 }
