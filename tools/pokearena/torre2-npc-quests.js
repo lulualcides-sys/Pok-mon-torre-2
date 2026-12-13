@@ -202,8 +202,8 @@ export function acceptQuest(s,id){
 }
 export function rewardText(r,heldName=k=>k){
  const parts=[];if(r?.money)parts.push('$'+r.money);
- const names={potion:'Poção',superpotion:'Super Poção',pokeball:'Poké Ball',greatball:'Great Ball',ultraball:'Ultra Ball',masterball:'Master Ball',
-  fullheal:'Cura Total',stardust:'Pó Estelar',pearl:'Pérola',bigpearl:'Pérola Grande',starpiece:'Frag. Estelar',nugget:'Pepita'};
+ const names={potion:'Potion',superpotion:'Super Potion',pokeball:'Poké Ball',greatball:'Great Ball',ultraball:'Ultra Ball',masterball:'Master Ball',
+  fullheal:'Full Heal',stardust:'Stardust',pearl:'Pearl',bigpearl:'Big Pearl',starpiece:'Star Piece',nugget:'Nugget'};
  for(const [k,n] of Object.entries(r?.items||{}))parts.push(n+'× '+(names[k]||k));
  if(r?.held)parts.push(heldName(r.held));
  return parts.join(' · ');

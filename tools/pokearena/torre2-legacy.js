@@ -116,7 +116,7 @@ export const ACHIEVEMENT_REWARDS=Object.freeze({
 });
 export function rewardLabel(reward){
  if(!reward)return '';
- const names={pokeball:'Poké Ball',greatball:'Great Ball',ultraball:'Ultra Ball',potion:'Poção',superpotion:'Super Poção',fullheal:'Cura Total'};
+ const names={pokeball:'Poké Ball',greatball:'Great Ball',ultraball:'Ultra Ball',potion:'Potion',superpotion:'Super Potion',fullheal:'Full Heal'};
  const parts=Object.entries(reward.items||{}).map(([k,n])=>n+'× '+(names[k]||k));
  if(reward.money)parts.push('₽ '+Number(reward.money).toLocaleString('pt-BR'));
  return parts.join(' + ');

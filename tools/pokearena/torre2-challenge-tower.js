@@ -16,7 +16,7 @@ export const TOWER_REWARDS=Object.freeze([
  {money:6000,items:{ultraball:5}}
 ]);
 const list=v=>Array.isArray(v)?v:[];
-export const TOWER_ITEM_NAMES=Object.freeze({greatball:'Great Ball',ultraball:'Ultra Ball',superpotion:'Super Poção',fullheal:'Cura Total'});
+export const TOWER_ITEM_NAMES=Object.freeze({greatball:'Great Ball',ultraball:'Ultra Ball',superpotion:'Super Potion',fullheal:'Full Heal'});
 const LEGENDS=new Set(['articuno','zapdos','moltres','mewtwo','mew','lugia','hooh']);
 export function towerStatus(s){
  const badges=list(s?.badges).length;

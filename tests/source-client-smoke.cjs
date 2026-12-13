@@ -774,7 +774,7 @@ const server=http.createServer(async(req,res)=>{
   assert.ok(newMap.grass.includes('VIRIDIAN'));
   assert.ok(newMap.center.includes('CURAR'));
   assert.ok(newMap.mart.includes('POKÉ MART'));
-  assert.ok(newMap.bag.includes('POÇÃO'));
+  assert.ok(newMap.bag.includes('POTION'));
   await offline.waitForFunction(()=>{
    const c=window.__pt2Game.scene.getScene('campanha');
    return c.scene.isActive()&&c.__torre2BattlePath?.stage===0;

@@ -32,5 +32,5 @@ test('chapters respect the campaign stage and arc summary counts deliveries',()=
 });
 test('arc rewards use readable names, rare loot included',()=>{
  const t=rewardText({money:5,items:{pearl:3,stardust:1,fullheal:2}});
- assert.match(t,/Pérola/);assert.match(t,/Pó Estelar/);assert.match(t,/Cura Total/);
+ assert.match(t,/Pearl/);assert.match(t,/Stardust/);assert.match(t,/Full Heal/);
 });

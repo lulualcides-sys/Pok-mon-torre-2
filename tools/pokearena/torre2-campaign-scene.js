@@ -1728,7 +1728,7 @@ create(){
   if(picks.length<rules.size)this.uiLabel(507,124,'Faltam Pokémon que\nsigam as regras',8,'#ff9daa',[.5,.5],5);
   if(series){const rw=seriesReward(rules);
    this.uiLabel(507,182,'Prêmio: $'+rw.money,9,'#9ff0bf',[.5,.5],4).setData('torre2-custom-reward',rw.money);
-   const itemName={potion:'Poção',superpotion:'Super Poção',greatball:'Great Ball',ultraball:'Ultra Ball',fullheal:'Cura Total'};
+   const itemName={potion:'Potion',superpotion:'Super Potion',greatball:'Great Ball',ultraball:'Ultra Ball',fullheal:'Full Heal'};
    this.uiLabel(507,198,Object.entries(rw.items).map(([k,n])=>n+'× '+(itemName[k]||k)).join(' · '),7,'#dcf4fb',[.5,.5],4);
    this.uiLabel(507,220,'Desafios completos: '+cs.seriesWon+' · melhor: '+(cs.bestSeries||'—'),7,MENU_UI.suave,[.5,.5],4);
   }else this.uiLabel(507,200,'Lutas: '+cs.fights+' · vitórias: '+cs.wins,8,MENU_UI.suave,[.5,.5],4);
@@ -1798,7 +1798,7 @@ create(){
   nativeRect(g,x,y,w,32,got?0x163a2a:0x0c1725,5);
   this.uiLabel(x+6,y+8,'PRÊMIO · '+tier+(got?' · RECEBIDO':''),6,tierColor,[0,.5],6);
   this.uiLabel(x+w-6,y+8,'₽ '+Number(r.money||0).toLocaleString('pt-BR'),7,MENU_UI.amarillo,[1,.5],6);
-  const NAMES={pokeball:'Poké Ball',greatball:'Great Ball',ultraball:'Ultra Ball',superpotion:'Super Poção',potion:'Poção',fullheal:'Cura Total'};
+  const NAMES={pokeball:'Poké Ball',greatball:'Great Ball',ultraball:'Ultra Ball',superpotion:'Super Potion',potion:'Potion',fullheal:'Full Heal'};
   let cx=x+6;const cy=y+22;
   for(const [k,n] of Object.entries(r.items||{})){
    if(/ball$/.test(k))originalBallSprite(this,cx+5,cy,k,11,6);
@@ -3841,7 +3841,7 @@ create(){
   const statusIds=MART_ITEMS.filter(i=>i.kind==='status').map(i=>i.id);
   const pocket=[
    ['pokeball','Poké Ball'],['greatball','Great Ball'],['ultraball','Ultra Ball'],
-   ['potion','Poção'],['superpotion','Super Poção'],
+   ['potion','Potion'],['superpotion','Super Potion'],
    ['status','Remédios',statusIds.reduce((n,id)=>n+(inv[id]||0),0)]];
   pocket.forEach(([id,name,count],k)=>{
    const y=72+k*37,n=count??(inv[id]||0);
@@ -3883,7 +3883,7 @@ create(){
     this.bagScreen(state,'ITEM NÃO SALVO · ARMAZENAMENTO BLOQUEADO · TENTE NOVAMENTE');
    }
   };
-  this.button(286,176,138,30,'POÇÃO +25 HP',heal('potion','Potion'),true,9)
+  this.button(286,176,138,30,'POTION +25 HP',heal('potion','Potion'),true,9)
    .setData('torre2-bag-use','potion');
   this.button(430,176,138,30,'SUPER +60 HP',heal('superpotion','Super Potion'),true,9)
    .setData('torre2-bag-use','superpotion');

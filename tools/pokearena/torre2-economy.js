@@ -9,11 +9,11 @@ export const SELL_RATE=.5;
 export const DEAL_DISCOUNT=.7;
 // Rare loot: not usable, sold at the market (FireRed sell values).
 export const RARE_LOOT=Object.freeze({
- stardust:Object.freeze({name:'PÓ ESTELAR',sell:1000,color:0x9fd8ff}),
- pearl:Object.freeze({name:'PÉROLA',sell:700,color:0xf4f1e6}),
- bigpearl:Object.freeze({name:'PÉROLA GRANDE',sell:3750,color:0xffe9a8}),
- starpiece:Object.freeze({name:'FRAG. ESTELAR',sell:4900,color:0xff7a8a}),
- nugget:Object.freeze({name:'PEPITA',sell:5000,color:0xffd23a})
+ stardust:Object.freeze({name:'STARDUST',sell:1000,color:0x9fd8ff}),
+ pearl:Object.freeze({name:'PEARL',sell:700,color:0xf4f1e6}),
+ bigpearl:Object.freeze({name:'BIG PEARL',sell:3750,color:0xffe9a8}),
+ starpiece:Object.freeze({name:'STAR PIECE',sell:4900,color:0xff7a8a}),
+ nugget:Object.freeze({name:'NUGGET',sell:5000,color:0xffd23a})
 });
 export const RARE_IDS=Object.freeze(Object.keys(RARE_LOOT));
 // Day multiplier of one item, 0.85 … 1.20, the same for everybody that day.
