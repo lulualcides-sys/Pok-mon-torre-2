@@ -31,7 +31,7 @@ import {isLeagueFight,inLeague,LEAGUE_LOCKED,trainerRecord,readCampaign,createPl
  GYMS,STAGES,TRAINERS_PER_GYM,STARTERS,currentOpponent,trainerSpeciesForLevel,startBattle,
  resolveBattle,attemptCapture,selectTeamMember,healTeam,KANTO_DEX,
  storePokemon,withdrawPokemon,swapPokemon,wildAvailability,startWildEncounter,
- startWildBattle,resolveWildBattle,purchaseItem,usePotion,useStatusCure,teachTM,
+ startWildBattle,resolveWildBattle,purchaseItem,priceNow,todaysMarket,sellItem,usePotion,useStatusCure,teachTM,
  ensureConsciousActive,pendingEeveeEvolution,chooseEeveeEvolution,equipCampaignMove,startLegendaryEncounter,
  startSilphBattle,resolveSilphBattle,sendTrade,previewTrade,receiveTrade,kantoTypes,
  startTowerBattle,resolveTowerBattle,currentTowerFloor,startEventBattle,resolveEventBattle,startCustomBattle,resolveCustomBattle} from './campaign-core.js';
@@ -51,6 +51,7 @@ import {MART_ITEMS,GYM_TM_REWARDS,martItemUnlocked} from './route-data.js';
 import {installWildCapture} from './capture-arena.js';
 import {createPartyMatch,applyPartyBattleResult,installPartyBattle} from './party-battle.js';
 import {prepareTrainingMatch,installTrainingDummy} from './training.js';
+import {sellValue,sellable,RARE_LOOT} from './economy.js';
 import {trainerClass,drawTrainer,drawShopItem,shopItemSprite,FRLG_MART_ITEM_FILES} from './campaign-sprites.js';
 import {campaignRegion} from './kanto-regions.js';
 import {currentLevelCap} from './kanto-levels.js';
@@ -3611,13 +3612,15 @@ create(){
   // Right: six items per page as cards (original FRLG icon at native size).
   this.uiSection(194,40,438,250,0x478dbb);
   const items=MART_ITEMS.filter(i=>martItemUnlocked(state,i));
+  const market=todaysMarket(state);
   const count=Math.max(1,Math.ceil(items.length/6));
   const pageNum=Math.min(count-1,Math.max(0,page));
   const inv=state.inventory||{};
   const cards=this.add.graphics().setDepth(3);
   items.slice(pageNum*6,(pageNum+1)*6).forEach((item,i)=>{
    const x=203+(i%3)*143,y=49+Math.floor(i/3)*120;
-   const afford=state.money>=item.price;
+   const price=priceNow(state,item),isDeal=market.deal===item.id;
+   const afford=state.money>=price;
    nativeRect(cards,x,y,138,114,afford?MENU_UI.panelBorde:0x5a3a52,7);
    nativeRect(cards,x+2,y+2,134,110,0x0a1a46,6);
    nativeRect(cards,x+50,y+8,38,38,MENU_UI.contorno,6);nativeRect(cards,x+52,y+10,34,34,0x1d3c7a,5);
@@ -3628,7 +3631,9 @@ create(){
    art.setDisplaySize(Math.min(28,w),Math.min(28,h)).setDepth(5)
     .setData('torre2-mart-item-sprite',item.id);
    estrechar(this.uiLabel(x+69,y+56,item.name,8,'#ffffff',[.5,.5]),128);
-   this.uiLabel(x+69,y+70,'₽ '+Number(item.price).toLocaleString('pt-BR'),9,afford?MENU_UI.amarillo:'#ff9daa',[.5,.5]);
+   this.uiLabel(x+69,y+70,'₽ '+Number(price).toLocaleString('pt-BR'),9,afford?MENU_UI.amarillo:'#ff9daa',[.5,.5]);
+   if(isDeal)this.uiLabel(x+132,y+8,'OFERTA',7,'#9ff0bf',[1,.5]).setData('torre2-mart-deal',item.id);
+   else if(price!==item.price)this.uiLabel(x+132,y+8,price<item.price?'▼':'▲',8,price<item.price?'#9ff0bf':'#ff9daa',[1,.5]);
    const owned=item.kind==='tm'?(inv.tms||[]).includes(item.id)?'Na bolsa':'TM':'Na bolsa: ×'+(inv[item.id]||0);
    this.uiLabel(x+69,y+83,owned,7,MENU_UI.tenue,[.5,.5]);
    this.button(x+69,y+100,112,20,'COMPRAR',()=>{
@@ -3644,13 +3649,52 @@ create(){
     }
    },afford,8).setData('torre2-mart-buy',item.id);
   });
-  this.button(140,320,177,30,'◀ MAPA',()=>this.scene.restart());
-  this.button(346,320,205,30,'ITENS '+(pageNum+1)+'/'+count,()=>this.martScreen(state,(pageNum+1)%count),true);
-  this.button(543,320,176,30,'BOLSA / TM',()=>this.bagScreen(state)).setData('torre2-mart-bag',true);
+  this.button(112,320,130,30,'◀ MAPA',()=>this.scene.restart());
+  this.button(252,320,130,30,'ITENS '+(pageNum+1)+'/'+count,()=>this.martScreen(state,(pageNum+1)%count),true);
+  this.button(392,320,120,30,'VENDER',()=>this.sellScreen(state)).setData('torre2-mart-sell',true);
+  this.button(532,320,140,30,'BOLSA / TM',()=>this.bagScreen(state)).setData('torre2-mart-bag',true);
   const notice=text(this,412,298,errorText||state.lastMessage||'Compre Poké Balls, poções e TMs',{
    fontSize:'10px',color:errorText?'#ff9d9d':C.gold,
    wordWrap:{width:420}}).setOrigin(.5).setDepth(7);
   if(errorText)notice.setData('torre2-mart-save-error',true);
+ }
+ // Sell screen (owner list 2, item 10): consumables and rare loot at today's market.
+ sellScreen(state,page=0,errorText=''){
+  if(inLeague(readCampaign()||state))return this.campaignNotice(LEAGUE_LOCKED,'#ff9daa');
+  this.children.removeAll(true);this.backdrop();
+  this.screenBanner(22,240,'Vender itens','shop');
+  const top=this.add.graphics().setDepth(4);
+  nativeMarco(top,512,8,118,28,'panel',{borde:MENU_UI.oro});
+  originalBallSprite(this,530,22,'pokeball',14,6);
+  this.uiLabel(620,22,'₽ '+Number(state.money||0).toLocaleString('pt-BR'),10,MENU_UI.amarillo,[1,.5]);
+  const market=todaysMarket(state),inv=state.inventory||{};
+  const ids=sellable(state,MART_ITEMS),perPage=5;
+  const count=Math.max(1,Math.ceil(ids.length/perPage)),pg=Math.min(count-1,Math.max(0,page));
+  this.uiSection(10,44,620,250,0x478dbb);
+  this.uiLabel(20,58,'Mercado de hoje: preços sobem e descem a cada dia.',8,MENU_UI.suave);
+  if(!ids.length)this.uiLabel(320,160,'Você não tem nada para vender.',10,MENU_UI.tenue,[.5,.5]);
+  const rows=this.add.graphics().setDepth(3);
+  ids.slice(pg*perPage,(pg+1)*perPage).forEach((id,i)=>{
+   const y=72+i*44,n=inv[id]||0,each=sellValue(id,MART_ITEMS,market.key),rare=RARE_LOOT[id];
+   nativeRect(rows,18,y,604,40,MENU_UI.panelBorde,6);nativeRect(rows,20,y+2,600,36,0x0a1a46,5);
+   const item=MART_ITEMS.find(m=>m.id===id);
+   if(item)this.add.image(40,y+20,shopItemSprite(this,item)).setDisplaySize(24,24).setDepth(6);
+   else this.add.graphics().setDepth(6).fillStyle(rare.color,1).fillTriangle(40,y+8,52,y+20,40,y+32).fillTriangle(40,y+8,28,y+20,40,y+32)
+   this.uiLabel(64,y+14,item?item.name:rare.name,9,'#ffffff');
+   this.uiLabel(64,y+28,'Na bolsa: ×'+n+(rare?' · item raro':''),7,MENU_UI.tenue);
+   this.uiLabel(350,y+20,'₽ '+Number(each).toLocaleString('pt-BR'),10,MENU_UI.amarillo,[1,.5]);
+   const sell=count=>()=>{
+    try{const r=sellItem(state,id,count);if(!r.ok)state.lastMessage=r.reason;this.sellScreen(state,pg)}
+    catch(error){console.warn('Torre 2: sale not saved',error);
+     this.sellScreen(state,pg,'VENDA NÃO SALVA · ARMAZENAMENTO BLOQUEADO · TENTE NOVAMENTE')}
+   };
+   this.button(430,y+20,70,26,'VENDER 1',sell(1),false,8).setData('torre2-sell-one',id);
+   this.button(560,y+20,100,26,'VENDER TUDO',sell(n),true,8).setData('torre2-sell-all',id);
+  });
+  this.button(110,320,170,30,'◀ LOJA',()=>this.martScreen(state)).setData('torre2-sell-back',true);
+  this.button(320,320,170,30,'PÁGINA '+(pg+1)+'/'+count,()=>this.sellScreen(state,(pg+1)%count),true);
+  const note=this.uiLabel(320,300,errorText||state.lastMessage||'Itens raros vêm das missões diárias.',8,errorText?'#ff9d9d':C.gold,[.5,.5],7);
+  if(errorText)note.setData('torre2-sell-save-error',true);
  }
  // --- Native-kit helpers shared by EQUIPE / BOLSA / CENTRO (presentation only).
  uiLabel(x,y,value,size=9,color='#ffffff',origin=[0,.5],depth=6){

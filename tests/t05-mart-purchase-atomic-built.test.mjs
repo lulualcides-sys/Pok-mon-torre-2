@@ -51,7 +51,7 @@ for(const itemId of ['pokeball','potion','antidote','tm-rock-tomb']){
    assert.deepEqual(core.readCampaign(db),original,'reload lost original progress');
    const result=core.purchaseItem(s,itemId);
    assert.equal(result.ok,true,'purchase retry should succeed');
-   assert.equal(s.money,original.money-result.item.price);
+   assert.equal(s.money,original.money-core.priceNow(original,result.item));
    if(result.item.kind==='tm'){
     assert.deepEqual(s.inventory.tms,[...original.inventory.tms,itemId]);
     assert.equal(core.purchaseItem(s,itemId).ok,false,'same TM purchased twice');

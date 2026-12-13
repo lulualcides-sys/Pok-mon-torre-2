@@ -18,8 +18,8 @@ const POOL=Object.freeze([
  {kind:'dexSeen',goals:[2,3],text:n=>'Veja '+n+' espécies novas na Pokédex'},
  {kind:'rematch',goals:[1,2],text:n=>'Vença '+n+' revanche'+(n>1?'s':'')+' do VS Seeker'}
 ]);
-const REWARDS=Object.freeze([{items:{pokeball:5}},{items:{greatball:3}},{items:{superpotion:2}},{items:{ultraball:2}},{money:1500}]);
-export const DAILY_BONUS=Object.freeze({items:{ultraball:3},money:3000});
+const REWARDS=Object.freeze([{items:{pokeball:5}},{items:{greatball:3}},{items:{superpotion:2}},{items:{ultraball:2}},{money:1500},{items:{stardust:1}},{items:{pearl:2}}]);
+export const DAILY_BONUS=Object.freeze({items:{ultraball:3,bigpearl:1},money:3000});
 // ctx (owner 2026-11-24, "missão bugada"): only missions the player CAN do
 // where they are. ctx.types = Pokémon types found in the tall grass already
 // reachable; ctx.rematch = the VS Seeker has a beaten trainer to fight again.
