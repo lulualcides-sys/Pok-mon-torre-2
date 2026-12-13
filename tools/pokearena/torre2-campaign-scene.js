@@ -46,7 +46,7 @@ import {rewardTier,EVENTS_3X3,ROCKET_EVENTS,ALL_EVENTS,eventStatus,eventTeam,bat
 import {natureOf,natureLine,ivSpread,hiddenPower,STAT_LABEL,EVENT_ITEMS,LEADER_ITEMS,setNickname,installIndividuality,potentialOf,potentialStars,potentialGrade,potentialPercent,potentialTotalWord,POTENTIAL_STATS,powerRating,hiddenAbilityOf,HIDDEN_ABILITIES,HELD_ITEMS,HELD_ICON_DIR,heldIconKey,HOW_TO_GET,heldItemOf,itemDesc,equipItem,rivalsOf,areRivals,partyHasRivalry} from './individuality.js';
 // Campaign combat hook for individual Pokémon (potential, ability, item, rivals).
 installIndividuality();
-import {towerStatus,towerRun,towerBest,towerReward,startTowerRun,endTowerRun,TOWER_REWARD_EVERY,TOWER_ITEM_NAMES} from './challenge-tower.js';
+import {towerStatus,towerRun,towerBest,towerReward,startTowerRun,endTowerRun,TOWER_REWARD_EVERY,TOWER_ITEM_NAMES,TOWER_SET,TOWER_SHOP,towerBP,roomOf,posInRoom,isTycoon,buyTowerItem} from './challenge-tower.js';
 import {routeWeather,ROUTE_WEATHERS,weatherWeight} from './route-weather.js';
 import {LEGENDARIES,legendaryById,legendaryStatus,legendaryLevel,SILPH_GIOVANNI,silphStatus,silphTeam} from './legendaries.js';
 import {drawLegendaryLair,drawLairAmbient,LAIR_SPOT,drawSilphOfficeArt} from './legendary-lairs.js';
@@ -180,6 +180,9 @@ class Campanha extends Phaser.Scene{
    if(!this.textures.exists(key))
     this.load.image(key,'assets/ui/frlg/items/'+file+'.png');
   }
+  // Original FireRed icons of the rare loot sold at the Mart.
+  for(const id of Object.keys(RARE_LOOT))
+   if(!this.textures.exists('torre2-rare-'+id))this.load.image('torre2-rare-'+id,'assets/ui/frlg/items/rare/'+id+'.png');
   // Original FireRed held-item icons (24x24, torre2-held-items/PROVENANCE.json).
   for(const key of Object.keys(HELD_ITEMS))
    if(!this.textures.exists(heldIconKey(key)))this.load.image(heldIconKey(key),HELD_ICON_DIR+key+'.png');
@@ -1725,7 +1728,7 @@ create(){
   if(picks.length<rules.size)this.uiLabel(507,124,'Faltam Pokémon que\nsigam as regras',8,'#ff9daa',[.5,.5],5);
   if(series){const rw=seriesReward(rules);
    this.uiLabel(507,182,'Prêmio: $'+rw.money,9,'#9ff0bf',[.5,.5],4).setData('torre2-custom-reward',rw.money);
-   const itemName={potion:'Poção',superpotion:'Super Poção',greatball:'Great Ball',ultraball:'Ultra Ball',fullheal:'Cura Total'};
+   const itemName={potion:'Potion',superpotion:'Super Potion',greatball:'Great Ball',ultraball:'Ultra Ball',fullheal:'Full Heal'};
    this.uiLabel(507,198,Object.entries(rw.items).map(([k,n])=>n+'× '+(itemName[k]||k)).join(' · '),7,'#dcf4fb',[.5,.5],4);
    this.uiLabel(507,220,'Desafios completos: '+cs.seriesWon+' · melhor: '+(cs.bestSeries||'—'),7,MENU_UI.suave,[.5,.5],4);
   }else this.uiLabel(507,200,'Lutas: '+cs.fights+' · vitórias: '+cs.wins,8,MENU_UI.suave,[.5,.5],4);
@@ -1795,7 +1798,7 @@ create(){
   nativeRect(g,x,y,w,32,got?0x163a2a:0x0c1725,5);
   this.uiLabel(x+6,y+8,'PRÊMIO · '+tier+(got?' · RECEBIDO':''),6,tierColor,[0,.5],6);
   this.uiLabel(x+w-6,y+8,'₽ '+Number(r.money||0).toLocaleString('pt-BR'),7,MENU_UI.amarillo,[1,.5],6);
-  const NAMES={pokeball:'Poké Ball',greatball:'Great Ball',ultraball:'Ultra Ball',superpotion:'Super Poção',potion:'Poção',fullheal:'Cura Total'};
+  const NAMES={pokeball:'Poké Ball',greatball:'Great Ball',ultraball:'Ultra Ball',superpotion:'Super Potion',potion:'Potion',fullheal:'Full Heal'};
   let cx=x+6;const cy=y+22;
   for(const [k,n] of Object.entries(r.items||{})){
    if(/ball$/.test(k))originalBallSprite(this,cx+5,cy,k,11,6);
@@ -1845,23 +1848,25 @@ create(){
   // Tower drawn in pixel blocks on the left.
   const g=this.add.graphics().setDepth(2);
   nativeRect(g,14,44,196,244,MENU_UI.contorno,8);nativeRect(g,16,46,192,240,0x101c3c,7);
-  for(let i=0;i<9;i++){const y=258-i*24,w=112-i*6,x=112-w/2,lit=run&&i<Math.min(9,run.floor-1);
+  for(let i=0;i<TOWER_SET;i++){const y=258-i*28,w=112-i*8,x=112-w/2,lit=run&&i<posInRoom(run.floor)-1;
    g.fillStyle(lit?0x2f5aa8:0x223152,1).fillRect(x,y,w,22);g.fillStyle(0x0a1430,1).fillRect(x,y+20,w,2);
    for(let k=0;k<3;k++)g.fillStyle(lit?0xffe08a:0x3a4a6c,1).fillRect(x+10+k*(w-28)/2,y+7,8,8)}
   g.fillStyle(0xf2c232,1).fillTriangle(112,40+12,82,66+4,142,66+4);
-  this.uiLabel(112,276,run?'Andar '+run.floor:'Melhor: andar '+best,9,MENU_UI.amarillo,[.5,.5],3);
+  this.uiLabel(112,276,run?'Sala '+roomOf(run.floor)+' · luta '+posInRoom(run.floor)+'/'+TOWER_SET:'Melhor: andar '+best,9,MENU_UI.amarillo,[.5,.5],3);
   this.uiSection(220,44,406,244);
   const label=(x,y,t,size=9,color='#ffffff',o=[0,.5])=>this.uiLabel(x,y,t,size,color,o,4);
-  label(236,62,'Lute andar por andar sem curar a equipe entre as lutas.',8,'#dcf4fb');
-  label(236,78,'Curar fora da Torre, perder ou sair encerra a sequência.',8,'#dcf4fb');
-  label(236,94,'A cada '+TOWER_REWARD_EVERY+' andares: prêmio em dinheiro e itens.',8,'#dcf4fb');
-  label(236,116,'Melhor marca: andar '+best,10,MENU_UI.amarillo);
+  label(236,60,'Salas de '+TOWER_SET+' lutas. Cada vitória cura 25% do HP; ao fechar a sala',8,'#dcf4fb');
+  label(236,74,'a equipe é restaurada e revivida, com prêmio em itens e dinheiro.',8,'#dcf4fb');
+  label(236,88,'Todo andar rende BP; o TOWER TYCOON (andar 21, 42…) paga 16 BP.',8,'#dcf4fb');
+  label(236,102,'Curar fora da Torre, perder ou sair encerra a sequência.',8,'#dcf4fb');
+  label(236,120,'Melhor sequência: andar '+best+'  ·  BP: '+towerBP(state),10,MENU_UI.amarillo);
   this.__torre2Tower={state:st.state,active:!!run,floor:run?.floor||0,best};
   if(st.state==='locked'){label(236,150,st.reason,10,'#ff9daa');
    this.button(130,334,220,28,'◀ DESAFIOS',()=>this.challengesScreen(readCampaign()||state)).setData('torre2-tower-back',true);return}
   if(!run){
    this.button(130,334,220,28,'◀ DESAFIOS',()=>this.challengesScreen(readCampaign()||state)).setData('torre2-tower-back',true);
-   this.button(470,334,260,28,'COMEÇAR NO ANDAR 1',()=>{
+   this.button(320,334,150,28,'LOJA BP',()=>this.towerShop(readCampaign()||state)).setData('torre2-tower-shop',true);
+   this.button(520,334,200,28,'COMEÇAR NO ANDAR 1',()=>{
     const r=startTowerRun(readCampaign()||state);if(!r.ok)return this.campaignNotice(r.reason,'#ff9daa');
     try{saveCampaign(r.state)}catch{return this.campaignNotice('Não foi possível salvar.','#ff9daa')}
     this.towerScreen(r.state);
@@ -1869,7 +1874,7 @@ create(){
    return;
   }
   const floor=currentTowerFloor(state),next=Math.ceil(run.floor/TOWER_REWARD_EVERY)*TOWER_REWARD_EVERY,rw=towerReward(next);
-  label(236,140,'Andar '+run.floor+(floor?.boss?' · ANDAR DE PRÊMIO':'')+' · Próximo prêmio no andar '+next,10,'#9ff0bf');
+  label(236,140,'Andar '+run.floor+(floor?.tycoon?' · TOWER TYCOON':floor?.boss?' · CHEFE DA SALA':'')+' · Próximo prêmio no andar '+next,10,'#9ff0bf');
   if(rw)label(236,158,'Prêmio: $'+rw.money+' + '+Object.entries(rw.items).map(([k,v])=>v+'× '+(TOWER_ITEM_NAMES[k]||k)).join(', '),8,'#ffe08a');
   if(floor){
    this.npcSprite(spriteIdForTrainer(floor.trainer),270,262,3,5);
@@ -1877,12 +1882,37 @@ create(){
     this.pokemonIdleSprite(m,x,250,46,5,null,'height');
     label(x,272,m.id.replace(/-/g,' ').replace(/(^|\s)\S/g,c=>c.toUpperCase())+' Nv '+m.level,7,'#ffffff',[.5,.5])});
   }
-  this.button(110,334,180,28,'SAIR DA TORRE',()=>{
+  this.button(100,334,160,28,'SAIR DA TORRE',()=>{
    const cur=readCampaign()||state,ended=endTowerRun(cur,'Você saiu da Torre no andar '+run.floor+'.');
    try{saveCampaign(ended)}catch{}
    this.towerScreen(ended);this.campaignNotice(ended.lastMessage);
   }).setData('torre2-tower-leave',true);
-  this.button(470,334,260,28,'LUTAR · ANDAR '+run.floor,()=>this.enterTowerBattle(state),true).setData('torre2-tower-fight',run.floor);
+  this.button(290,334,130,28,'LOJA BP',()=>this.towerShop(readCampaign()||state)).setData('torre2-tower-shop',true);
+  this.button(510,334,220,28,'LUTAR · ANDAR '+run.floor,()=>this.enterTowerBattle(state),true).setData('torre2-tower-fight',run.floor);
+ }
+ towerShop(state,notice=''){
+  this.children.removeAll(true);this.backdrop();this.campaignMusic('dungeon');
+  this.screenBanner(20,300,'Loja de BP','badges');
+  this.uiSection(10,44,620,250,0x478dbb);
+  this.uiLabel(20,58,'Seus BP: '+towerBP(state)+'  ·  ganhe BP vencendo andares da Torre.',9,MENU_UI.amarillo,[0,.5],4);
+  const rows=this.add.graphics().setDepth(3);
+  TOWER_SHOP.forEach((it,i)=>{
+   const col=i%2,row=Math.floor(i/2),x=18+col*308,y=74+row*44,can=towerBP(state)>=it.bp;
+   nativeRect(rows,x,y,300,40,MENU_UI.panelBorde,6);nativeRect(rows,x+2,y+2,296,36,0x0a1a46,5);
+   const item=MART_ITEMS.find(m=>m.id===it.id);
+   if(item)this.add.image(x+22,y+20,shopItemSprite(this,item)).setDisplaySize(24,24).setDepth(6);
+   else if(this.textures.exists('torre2-rare-'+it.id))this.add.image(x+22,y+20,'torre2-rare-'+it.id).setDisplaySize(24,24).setDepth(6);
+   this.uiLabel(x+44,y+14,it.qty+'× '+it.name,9,'#ffffff');
+   this.uiLabel(x+44,y+28,'Na bolsa: ×'+((state.inventory||{})[it.id]||0),7,MENU_UI.tenue);
+   this.button(x+250,y+20,80,26,it.bp+' BP',()=>{
+    const cur=readCampaign()||state,r=buyTowerItem(cur,it.id);
+    if(!r.ok)return this.towerShop(cur,r.reason);
+    try{saveCampaign(r.state)}catch{return this.towerShop(cur,'COMPRA NÃO SALVA · TENTE NOVAMENTE')}
+    this.towerShop(r.state,r.state.lastMessage);
+   },can,8).setData('torre2-tower-buy',it.id);
+  });
+  this.uiLabel(320,304,notice||'',8,'#ffe08a',[.5,.5],7);
+  this.button(110,334,170,28,'◀ TORRE',()=>this.towerScreen(readCampaign()||state)).setData('torre2-tower-shop-back',true);
  }
  enterTowerBattle(state){
   const r=startTowerBattle(state);
@@ -1897,7 +1927,7 @@ create(){
   this.launchBattle({p1:p.id,p2:e.id,modo:'cpu',nivel:r.floor.floor>=10?'dificil':'normal',arena:'estadio',mandos:[touch?'tactil':'kbm','cpu'],
    torre2:{stage:state.stage,trainer:state.trainer,kind:'tower',token:r.token,party,
     versus:{name:'ANDAR '+r.floor.floor,city:'TORRE DE DESAFIOS',kind:r.floor.trainer,
-     texture:'frlg-npc-'+spriteIdForTrainer(r.floor.trainer),title:r.floor.boss?'ANDAR DE PRÊMIO':'DESAFIANTE'},
+     texture:'frlg-npc-'+spriteIdForTrainer(r.floor.trainer),title:r.floor.tycoon?'TOWER TYCOON':r.floor.boss?'CHEFE DA SALA':'DESAFIANTE'},
     playerLevel:p.level,enemyLevel:e.level,hardCap:currentLevelCap(state.stage)},
    torre2Loadout:p.loadout,torre2OpponentLoadout:e.loadout},false);
  }
@@ -3688,6 +3718,7 @@ create(){
    nativeRect(rows,18,y,604,40,MENU_UI.panelBorde,6);nativeRect(rows,20,y+2,600,36,0x0a1a46,5);
    const item=MART_ITEMS.find(m=>m.id===id);
    if(item)this.add.image(40,y+20,shopItemSprite(this,item)).setDisplaySize(24,24).setDepth(6);
+   else if(this.textures.exists('torre2-rare-'+id))this.add.image(40,y+20,'torre2-rare-'+id).setDisplaySize(24,24).setDepth(6);
    else this.add.graphics().setDepth(6).fillStyle(rare.color,1).fillTriangle(40,y+8,52,y+20,40,y+32).fillTriangle(40,y+8,28,y+20,40,y+32)
    this.uiLabel(64,y+14,item?item.name:rare.name,9,'#ffffff');
    this.uiLabel(64,y+28,'Na bolsa: ×'+n+(rare?' · item raro':''),7,MENU_UI.tenue);
@@ -3837,7 +3868,7 @@ create(){
   const statusIds=MART_ITEMS.filter(i=>i.kind==='status').map(i=>i.id);
   const pocket=[
    ['pokeball','Poké Ball'],['greatball','Great Ball'],['ultraball','Ultra Ball'],
-   ['potion','Poção'],['superpotion','Super Poção'],
+   ['potion','Potion'],['superpotion','Super Potion'],
    ['status','Remédios',statusIds.reduce((n,id)=>n+(inv[id]||0),0)]];
   pocket.forEach(([id,name,count],k)=>{
    const y=72+k*37,n=count??(inv[id]||0);
@@ -3879,7 +3910,7 @@ create(){
     this.bagScreen(state,'ITEM NÃO SALVO · ARMAZENAMENTO BLOQUEADO · TENTE NOVAMENTE');
    }
   };
-  this.button(286,176,138,30,'POÇÃO +25 HP',heal('potion','Potion'),true,9)
+  this.button(286,176,138,30,'POTION +25 HP',heal('potion','Potion'),true,9)
    .setData('torre2-bag-use','potion');
   this.button(430,176,138,30,'SUPER +60 HP',heal('superpotion','Super Potion'),true,9)
    .setData('torre2-bag-use','superpotion');

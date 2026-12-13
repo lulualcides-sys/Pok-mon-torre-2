@@ -53,6 +53,8 @@ const overlayNames=[
  ['tools/pokearena/torre2-auto-battle.js','torre2/auto-battle.js'],
  ['tools/pokearena/torre2-wobbuffet-native.js','torre2/wobbuffet-native.js'],
  ['tools/pokearena/torre2-gen3-status.js','torre2/gen3-status.js'],
+ // Boss entrance (list 2, item 18): leaders/Elite/Champion only, presentation-only.
+ ['tools/pokearena/torre2-versus-intro.js','torre2/versus-intro.js'],
  // Signed off independently: original Batch24 AoE collision/VFX and current
  // regional Kanto battle logic. Both are part of the existing approved site.
  ['tools/pokearena/batch24/runtime.js','torre2/batch24/runtime.js'],
@@ -131,6 +133,8 @@ const newModuleNames=[
  ['tools/pokearena/torre2-themes.js','torre2/themes.js'],
  ['tools/pokearena/torre2-defense-core.js','torre2/defense-core.js'],
  ['tools/pokearena/torre2-defense-scene.js','torre2/defense-scene.js'],
+ ['tools/pokearena/torre2-fx-preview-scene.js','torre2/fx-preview-scene.js'],
+ ['tools/pokearena/torre2-boss-entrance.js','torre2/boss-entrance.js'],
  // Multiplayer by code (main menu): WebRTC link + emulated room server for
  // the base client's own 1v1 friendly match. Registered in main.js below.
  ['tools/pokearena/torre2-multiplayer-core.js','torre2/multiplayer-core.js'],
@@ -454,6 +458,20 @@ for(const name of ['Idle','Attack','Shoot','SpAttack','Emit']){
  }
  await fs.writeFile(path.join(target,'PROVENANCE.json'),JSON.stringify(prov,null,1));
 }
+// Owner 2026-12-13: shop uses ORIGINAL sprites only. Rare loot (sold at the Mart)
+// uses the original FireRed icons (pret/pokefirered, pinned, hashes in PROVENANCE.json).
+{
+ const src='tools/pokearena/torre2-rare-items',prov=JSON.parse(await read(path.join(src,'PROVENANCE.json')));
+ must(prov.source==='pret/pokefirered'&&/^[0-9a-f]{40}$/.test(prov.commit),'rare item icon provenance');
+ const keys=Object.keys(prov.items||{});must(keys.length===5,'5 FRLG rare item icons required');
+ const target=path.join(root,'assets/ui/frlg/items/rare');await fs.mkdir(target,{recursive:true});
+ for(const key of keys){
+  must(/^[a-z]+$/.test(key),'bad rare item '+key);
+  const bytes=await fs.readFile(path.join(src,key+'.png'));
+  must(createHash('sha256').update(bytes).digest('hex')===prov.files[key+'.png'],'rare item icon hash mismatch '+key);
+  await fs.writeFile(path.join(target,key+'.png'),bytes);
+ }
+}
 // Owner request 2026-12-12: Surf cooldown was far too fast. The only native Surf
 // below 5s is the 1s ULT slot of Zigzagoon (Kyogre's q slot is already 10s), so
 // raise exactly that one to 5s for Arena, gyms and League. Campaign uses
@@ -651,7 +669,7 @@ if(baseAlpha==='1.4.1'){
  const reg='Seleccion,JohtoLab,Combate';
  exactly(mainJs,imp,'main JohtoLab import');
  exactly(mainJs,reg,'main scene list');
- mainJs=mainJs.replace(imp,imp+'import{Torneo}from"./torre2/torneo-scene.js";import{Defesa}from"./torre2/defense-scene.js";').replace(reg,'Seleccion,JohtoLab,Torneo,Defesa,Combate');
+ mainJs=mainJs.replace(imp,imp+'import{Torneo}from"./torre2/torneo-scene.js";import{Defesa}from"./torre2/defense-scene.js";import{FxLab}from"./torre2/fx-preview-scene.js";').replace(reg,'Seleccion,JohtoLab,Torneo,Defesa,FxLab,Combate');
  await fs.writeFile(mainFile,mainJs);
  await fs.writeFile(tFile,ti);
 }

@@ -94,9 +94,9 @@ export const POINT_SHOP=Object.freeze([
  {id:'ultra5',name:'5× Ultra Ball',desc:'Ótima chance de captura',cost:60,items:{ultraball:5},icon:'ball:ultraball'},
  {id:'great10',name:'10× Great Ball',desc:'Boa chance de captura',cost:40,items:{greatball:10},icon:'ball:greatball'},
  {id:'poke15',name:'15× Poké Ball',desc:'Para a grama alta',cost:20,items:{pokeball:15},icon:'ball:pokeball'},
- {id:'potion10',name:'10× Poção',desc:'Recupera 20 HP',cost:25,items:{potion:10},icon:'mart:potion'},
- {id:'super5',name:'5× Super Poção',desc:'Recupera 50 HP',cost:50,items:{superpotion:5},icon:'mart:superpotion'},
- {id:'fullheal3',name:'3× Cura Total',desc:'Cura qualquer status',cost:40,items:{fullheal:3},icon:'mart:fullheal'},
+ {id:'potion10',name:'10× Potion',desc:'Recupera 20 HP',cost:25,items:{potion:10},icon:'mart:potion'},
+ {id:'super5',name:'5× Super Potion',desc:'Recupera 50 HP',cost:50,items:{superpotion:5},icon:'mart:superpotion'},
+ {id:'fullheal3',name:'3× Full Heal',desc:'Cura qualquer status',cost:40,items:{fullheal:3},icon:'mart:fullheal'},
  {id:'status10',name:'Kit de remédios',desc:'2 de cada remédio de status',cost:30,items:{antidote:2,paralyzeheal:2,awakening:2,burnheal:2,iceheal:2},icon:'mart:antidote'},
  {id:'money5k',name:'₽ 5.000',desc:'Dinheiro para a loja',cost:35,money:5000,icon:'money'},
  {id:'money20k',name:'₽ 20.000',desc:'Dinheiro para a loja',cost:120,money:20000,icon:'money'},
@@ -106,8 +106,8 @@ export const POINT_SHOP=Object.freeze([
  {id:'ultra10',name:'10× Ultra Ball',desc:'Pacote grande',cost:110,items:{ultraball:10},icon:'ball:ultraball'},
  {id:'great20',name:'20× Great Ball',desc:'Pacote grande',cost:70,items:{greatball:20},icon:'ball:greatball'},
  {id:'balls',name:'Kit de Pokébolas',desc:'5 Poké · 5 Great · 2 Ultra',cost:40,items:{pokeball:5,greatball:5,ultraball:2},icon:'ball:pokeball'},
- {id:'super10',name:'10× Super Poção',desc:'Recupera 50 HP',cost:90,items:{superpotion:10},icon:'mart:superpotion'},
- {id:'fullheal6',name:'6× Cura Total',desc:'Cura qualquer status',cost:70,items:{fullheal:6},icon:'mart:fullheal'},
+ {id:'super10',name:'10× Super Potion',desc:'Recupera 50 HP',cost:90,items:{superpotion:10},icon:'mart:superpotion'},
+ {id:'fullheal6',name:'6× Full Heal',desc:'Cura qualquer status',cost:70,items:{fullheal:6},icon:'mart:fullheal'},
  {id:'money50k',name:'₽ 50.000',desc:'Dinheiro para a loja',cost:280,money:50000,icon:'money'}
 ]);
 export function missionPoints(s){return Math.max(0,Math.floor(Number(s?.missionPoints)||0))}

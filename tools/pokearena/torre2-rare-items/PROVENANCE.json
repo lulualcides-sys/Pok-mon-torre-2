@@ -1,0 +1,34 @@
+{
+ "source": "pret/pokefirered",
+ "commit": "ce6406d8c2eaf46d543c8a2606de0c3cb1951982",
+ "note": "Original FireRed/LeafGreen rare-item icons (graphics/items/icons + icon_palettes), indexed pixels kept, color 0 transparent. Personal fangame use.",
+ "items": {
+  "stardust": {
+   "icon": "graphics/items/icons/stardust.png",
+   "palette": "graphics/items/icon_palettes/star.pal"
+  },
+  "pearl": {
+   "icon": "graphics/items/icons/pearl.png",
+   "palette": "graphics/items/icon_palettes/pearl.pal"
+  },
+  "bigpearl": {
+   "icon": "graphics/items/icons/big_pearl.png",
+   "palette": "graphics/items/icon_palettes/pearl.pal"
+  },
+  "starpiece": {
+   "icon": "graphics/items/icons/star_piece.png",
+   "palette": "graphics/items/icon_palettes/star.pal"
+  },
+  "nugget": {
+   "icon": "graphics/items/icons/nugget.png",
+   "palette": "graphics/items/icon_palettes/nugget.pal"
+  }
+ },
+ "files": {
+  "stardust.png": "3951eba06b2cfd3c2717a164549cbabeb66a634350736c1eb5b2142eeec9a3df",
+  "pearl.png": "9077092795331c926cb8f3cb7b5f5501b28916a70166cde4c3fc3b97810cc746",
+  "bigpearl.png": "dd85f35608d1cbc2eb4f20dcadb851a62d5dbbbb80861fc71fdc1c2120cbfe78",
+  "starpiece.png": "61cecf17e06a698a3f5ee57497e531b644248910ef552728c8e06e31923dda02",
+  "nugget.png": "7394252a71e81a677ea57927223eb5afb95bffe99b17bfeaa0171f90f749a4d8"
+ }
+}

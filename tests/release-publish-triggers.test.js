@@ -16,6 +16,7 @@ test('every gameplay module physically overlaid into release triggers QA and pub
   'tools/pokearena/torre2-auto-battle.js',
   'tools/pokearena/torre2-wobbuffet-native.js',
   'tools/pokearena/torre2-gen3-status.js',
+  'tools/pokearena/torre2-versus-intro.js',
   'tools/pokearena/batch24/runtime.js',
   'tools/pokearena/torre2-campaign-core.js',
   'tools/pokearena/torre2-route-data.js',
@@ -68,6 +69,8 @@ test('every gameplay module physically overlaid into release triggers QA and pub
   'tools/pokearena/torre2-themes.js',
   'tools/pokearena/torre2-defense-core.js',
   'tools/pokearena/torre2-defense-scene.js',
+  'tools/pokearena/torre2-fx-preview-scene.js',
+  'tools/pokearena/torre2-boss-entrance.js',
   'tools/pokearena/torre2-multiplayer-core.js',
   'tools/pokearena/torre2-multiplayer.js'
  ],'Any changed or added release overlay must be reviewed explicitly');
