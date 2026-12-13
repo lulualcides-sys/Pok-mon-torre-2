@@ -43,7 +43,7 @@ import {ALL_QUESTS,rollRareQuest,RARE_CHANCE,QUESTS,CITY_NAMES,objectiveText,que
 import {buildLookTexture,playerLookId,readLook,saveLook,cycleLook,lookLabel,defaultLook} from './trainer-look.js';
 import {cycleRule,ruleLabel,customState,startSeries,abandonSeries,seriesReward,CUSTOM_DIFFICULTY,eligibleIndices} from './custom-battles.js';
 import {rewardTier,EVENTS_3X3,ROCKET_EVENTS,ALL_EVENTS,eventStatus,eventTeam,battleWeatherRoll,WEATHER_INTRO} from './battle-events.js';
-import {EVENT_ITEMS,LEADER_ITEMS,setNickname,installIndividuality,potentialOf,potentialStars,potentialGrade,potentialPercent,potentialTotalWord,POTENTIAL_STATS,powerRating,hiddenAbilityOf,HIDDEN_ABILITIES,HELD_ITEMS,HELD_ICON_DIR,heldIconKey,HOW_TO_GET,heldItemOf,itemDesc,equipItem,rivalsOf,areRivals,partyHasRivalry} from './individuality.js';
+import {natureOf,natureLine,ivSpread,hiddenPower,STAT_LABEL,EVENT_ITEMS,LEADER_ITEMS,setNickname,installIndividuality,potentialOf,potentialStars,potentialGrade,potentialPercent,potentialTotalWord,POTENTIAL_STATS,powerRating,hiddenAbilityOf,HIDDEN_ABILITIES,HELD_ITEMS,HELD_ICON_DIR,heldIconKey,HOW_TO_GET,heldItemOf,itemDesc,equipItem,rivalsOf,areRivals,partyHasRivalry} from './individuality.js';
 // Campaign combat hook for individual Pokémon (potential, ability, item, rivals).
 installIndividuality();
 import {towerStatus,towerRun,towerBest,towerReward,startTowerRun,endTowerRun,TOWER_REWARD_EVERY,TOWER_ITEM_NAMES} from './challenge-tower.js';
@@ -4085,8 +4085,43 @@ create(){
   this.uiLabel(240,252,'RIVAIS',8,MENU_UI.amarillo,[0,.5],4);
   this.uiLabel(612,252,'Vitórias em rivalidade: '+(Number(cur.rivalryWins)||0),7,'#dcf4fb',[1,.5],4);
   estrechar(this.uiLabel(240,272,rivals.length?rivals.map(r=>r.charAt(0).toUpperCase()+r.slice(1)).join(', ')+' e evoluções · +10% de dano entre rivais':'Sem rival conhecido',8,rivals.length?'#ffb37a':'#8ea2c8',[0,.5],4),370);
-  this.button(320,330,240,28,'◀ SUMÁRIO',()=>this.showSummary(readCampaign()||cur,index)).setData('torre2-ficha-back',true);
+  this.button(200,330,210,28,'◀ SUMÁRIO',()=>this.showSummary(readCampaign()||cur,index)).setData('torre2-ficha-back',true);
+  this.button(440,330,210,28,'GENÉTICA',()=>this.geneticsScreen(readCampaign()||cur,index),true).setData('torre2-ficha-genetics',true);
   this.__torre2Ficha={id:member.id,stars,ability:ha,item,rivals};
+ }
+ // Genetics (owner list 2, item 8): nature, the six IVs and the real Hidden Power.
+ geneticsScreen(state,index){
+  this.children.removeAll(true);this.backdrop();
+  const member=state.team[index];if(!member)return this.showSummary(state,0);
+  this.screenBanner(20,300,'Genética','badges');
+  const g=this.add.graphics().setDepth(2);
+  nativeRect(g,12,44,616,250,MENU_UI.contorno,8);nativeRect(g,14,46,612,246,0x13233b,7);
+  const nice=member.id.replace(/-/g,' ').replace(/(^|\s)\S/g,c=>c.toUpperCase());
+  this.pokemonIdleSprite(member,90,150,90,5,null,'height');
+  this.uiLabel(90,66,nice+' · Nv '+(member.progression?.level||member.level||5),10,MENU_UI.amarillo,[.5,.5],4);
+  const nat=natureOf(member),iv=ivSpread(member,potentialOf(member)),hp=hiddenPower(iv);
+  nativeRect(g,24,196,132,40,0x0c1725,5);
+  this.uiLabel(90,207,'NATUREZA',8,MENU_UI.amarillo,[.5,.5],4);
+  this.uiLabel(90,223,nat.name,11,'#ffffff',[.5,.5],4).setData('torre2-genetics-nature',nat.id);
+  this.uiLabel(90,250,natureLine(nat),8,nat.up?'#9ff0bf':'#b9c8e0',[.5,.5],4);
+  // Six IV bars (31 points each) with the FireRed judge word.
+  const cols=[0x64cb9c,0xf6a268,0x7ab3f5,0xe997bf,0x9b8ec5,0xeec95d];
+  ['hp','atk','def','spa','spd','spe'].forEach((k,i)=>{
+   const y=70+i*28,v=iv[k],mark=nat.up===k?'+':nat.down===k?'−':'';
+   this.uiLabel(190,y,STAT_LABEL[k]+(mark?' '+mark:''),9,mark==='+'?'#9ff0bf':mark==='−'?'#ff9daa':MENU_UI.suave,[0,.5],4);
+   nativeRect(g,262,y-6,200,12,0x0c1725,3);
+   const seg=Math.round(v/31*20);
+   for(let j=0;j<20;j++)g.fillStyle(j<seg?cols[i]:0x22324a,1).fillRect(264+j*9.8,y-4,8.2,8);
+   this.uiLabel(474,y,String(v),9,'#ffffff',[.5,.5],4).setData('torre2-genetics-iv',k+':'+v);
+   this.uiLabel(620,y,potentialGrade(v),8,v>=26?'#ffe08a':'#b9c8e0',[1,.5],4);
+  });
+  nativeRect(g,190,240,420,44,0x0c1725,5);
+  this.uiLabel(202,252,'PODER OCULTO (calculado pelos IVs)',8,MENU_UI.amarillo,[0,.5],4);
+  this.uiLabel(202,270,hp.type.charAt(0)+hp.type.slice(1).toLowerCase()+' · poder '+hp.power,11,'#ffffff',[0,.5],4)
+   .setData('torre2-genetics-hp',hp.type+':'+hp.power);
+  estrechar(this.uiLabel(606,270,'ATK/SP.ATK mudam o dano · DEF/SP.DEF o dano recebido · VEL a recarga',6,'#b9c8e0',[1,.5],4),230);
+  this.button(220,330,220,28,'◀ FICHA',()=>this.individualScreen(readCampaign()||state,index)).setData('torre2-genetics-back',true);
+  this.__torre2Genetics={id:member.id,nature:nat.id,iv,hiddenPower:hp};
  }
  showSummary(state,index,slot=0,page=0){
   // Game-native Phaser UI: clear hierarchy, 4 visible attack slots, large
