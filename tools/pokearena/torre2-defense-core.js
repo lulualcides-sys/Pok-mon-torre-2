@@ -38,7 +38,7 @@ export function towerSpec(def,stage=0){
  const special=sm?{name:sm.nombre,type:sm.tipo,dmg:Math.round(clamp(sm.dano,1,60)*4*clamp(s.atk,.3,3)*(1+stage*.35)),
   every:Math.round(clamp((Number(sm.cd)||6)*1.6,7,16)),hoja:sm.hoja||null,fin:sm.hojaFin||null,cd:0}:null;
  return {id:s.id||s.nombre||'?',types:[...(s.tipos||['NORMAL'])],hp:hp2,hpMax:hp2,dmg:dmg2,every,range,cost,baseCost:cost,ranged,armor:clamp(s.def,.5,2),role,gen,lvl:1,
-  move:lm?.nombre||null,moveType:lm?.tipo||null,hoja:lm?.hoja||null,variantes:lm?.variantes||null,fin:lm?.hojaFin||null,anim:lm?.anim||'Attack',special};
+  move:lm?.nombre||null,moveType:lm?.tipo||null,hoja:lm?.hoja||null,variantes:lm?.variantes||null,fin:lm?.hojaFin||null,nace:lm?.hojaNace||null,anim:lm?.anim||'Attack',special};
 }
 // Wave n: how many enemies, how tough, how fast. Every 5th wave has a boss.
 export function waveSpec(n){
@@ -160,9 +160,9 @@ export class Defense{
    const target=this.enemies.filter(e=>e.row===t.row&&e.x>t.col&&e.x-t.col<=t.range+.5&&(!e.flying||t.ranged)).sort((a,b)=>a.x-b.x)[0];
    if(!target)continue;
    t.cd=t.every;
-   const hoja=t.hoja&&t.variantes?.length?t.hoja.replace('?',t.variantes[Math.floor(this.rnd()*t.variantes.length)%t.variantes.length]):t.hoja;
+   const vi=t.variantes?.length?t.variantes[Math.floor(this.rnd()*t.variantes.length)%t.variantes.length]:null;const hoja=t.hoja&&vi?t.hoja.replace('?',vi):t.hoja;const nace=t.nace&&vi?t.nace.replace('?',vi):t.nace;
    const sid=this.nextId++;
-   this.shots.push({id:sid,row:t.row,x:t.col+.6,dmg:t.dmg,type:t.moveType||t.types[0],speed:7,from:t.uid,air:t.ranged,hoja,fin:t.fin});
+   this.shots.push({id:sid,row:t.row,x:t.col+.6,dmg:t.dmg,type:t.moveType||t.types[0],speed:7,from:t.uid,air:t.ranged,hoja,nace,fin:t.fin});
    this.events.push({type:'shoot',uid:t.uid,row:t.row,col:t.col,move:t.move});
   }
   // Native second move: a lane-wide special every few seconds.
