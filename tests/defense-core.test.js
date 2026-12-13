@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Defense,towerSpec,waveSpec,COLS,ROWS,loadBest,saveBest,START_ENERGY} from '../tools/pokearena/torre2-defense-core.js';
+import {Defense,towerSpec,waveSpec,COLS,ROWS,loadBest,saveBest,START_ENERGY,MAX_LEVEL,BLAST_NEEDED,ENEMY_KINDS} from '../tools/pokearena/torre2-defense-core.js';
 const seeded=(seed=7)=>()=>(seed=seed*16807%2147483647)/2147483647;
 const mon={id:'pikachu',hp:70,atk:1,def:1,vel:118,tipos:['ELECTRIC'],rol:'DISTANCIA'};
 const pool=[{id:'rattata',types:['NORMAL']},{id:'geodude',types:['ROCK','GROUND']}];
@@ -30,9 +30,9 @@ test('undefended base loses all its lives and the run ends',()=>{
 });
 test('a full line of towers beats the first waves',()=>{
  const g=new Defense({enemyPool:pool,rnd:seeded(11),energy:2000}),s=towerSpec(mon);
- for(let r=0;r<ROWS;r++){g.place(r,1,s);g.place(r,2,s)}
+ for(let r=0;r<ROWS;r++){g.place(r,1,s);g.cooldowns={};g.place(r,2,s);g.cooldowns={}}
  run(g,150);
- assert.equal(g.over,false);assert.ok(g.wave>=3,'reached wave '+g.wave);assert.ok(g.kills>=10);assert.equal(g.lives,8);
+ assert.equal(g.over,false);assert.ok(g.wave>=3,'reached wave '+g.wave);assert.ok(g.kills>=10);assert.equal(g.lives,6);
 });
 test('type effectiveness multiplies the damage of every shot',()=>{
  const run1=mult=>{const g=new Defense({enemyPool:[{id:'x',types:['ROCK']}],rnd:seeded(5),energy:500,eff:()=>mult});
@@ -54,4 +54,61 @@ test('best wave is stored locally and tolerates broken storage',()=>{
  assert.deepEqual(loadBest(st),{wave:7,runs:2,kills:25});
  const bad={getItem(){throw new Error('x')},setItem(){throw new Error('x')}};
  assert.equal(loadBest(bad).wave,0);assert.doesNotThrow(()=>saveBest({wave:1,kills:1},bad));
+});
+
+const foe=(o={})=>({uid:900+Math.floor(Math.random()*1e6),sp:pool[0],types:['NORMAL'],row:2,x:6,hp:100,hpMax:100,speed:0,biteDps:0,boss:false,biting:null,kind:'normal',...o});
+test('roles: sturdy species are walls, weak attackers make energy',()=>{
+ assert.equal(towerSpec({...mon,hp:150,def:1.3}).role,'tank');
+ const sup=towerSpec({...mon,atk:.7});assert.equal(sup.role,'support');assert.ok(sup.gen.amount>0);
+ assert.ok(towerSpec({...mon,hp:150,def:1.3}).hp>towerSpec(mon).hp);
+ const g=new Defense({enemyPool:pool,rnd:seeded(4),energy:900});g.place(0,0,sup);g.breakT=99;
+ const e0=g.energy;run(g,30);assert.ok(g.energy-e0>sup.gen.amount*2+30*2-5,'support generates energy over time');
+});
+test('placing starts a recharge on that species, upgrades cost energy and cap at level 3',()=>{
+ const g=new Defense({enemyPool:pool,rnd:seeded(6),energy:5000}),s=towerSpec(mon);
+ g.place(0,0,s);assert.equal(g.place(1,0,s).reason,'recarregando');
+ run(g,20);assert.equal(g.place(1,0,s).ok,true);
+ const t=g.towerAt(0,0),dmg=t.dmg,hp=t.hpMax,before=g.energy,cost=g.upgradeCost(t);
+ assert.ok(g.upgrade(0,0).ok);assert.equal(g.energy,before-cost);assert.ok(t.dmg>dmg&&t.hpMax>hp&&t.lvl===2);
+ assert.ok(g.upgrade(0,0).ok);assert.equal(g.upgrade(0,0).reason,'nível máximo');assert.equal(t.lvl,MAX_LEVEL);
+ assert.equal(g.sell(0,0).gain,Math.round(t.invested*.5));
+});
+test('each lane has one mower that sweeps the row; then lives are lost',()=>{
+ const g=new Defense({enemyPool:pool,rnd:seeded(8),lives:2});g.breakT=999;
+ g.enemies.push(foe({x:.2,hp:50}),foe({x:3,hp:50}),foe({x:3,row:1,hp:50}));
+ g.step(.05);assert.equal(g.mowers[2],false);assert.equal(g.lives,2);assert.equal(g.enemies.length,1,'only the other lane survives');
+ g.enemies.push(foe({x:.2}));g.step(.05);assert.equal(g.lives,1);
+});
+test('orbs can be collected for energy and expire',()=>{
+ const g=new Defense({enemyPool:pool,rnd:seeded(9)});g.orbT=0;g.step(.05);assert.equal(g.orbs.length,1);
+ const e0=g.energy;assert.ok(g.collectOrb(g.orbs[0].uid));assert.ok(g.energy>=e0+25);assert.equal(g.orbs.length,0);
+ g.orbT=0;g.step(.05);run(g,12);assert.ok(g.orbs.every(o=>o.life>0));
+});
+test('flyers pass over towers and only ranged Pokémon can hit them',()=>{
+ const melee={...towerSpec({...mon,rol:'CUERPO'}),dmg:50,every:.3},ranged={...towerSpec(mon),dmg:50,every:.3};
+ const play=spec=>{const g=new Defense({enemyPool:pool,rnd:seeded(1),energy:999,eff:()=>1});g.breakT=999;g.place(2,1,spec);
+  g.enemies.push(foe({x:3.5,flying:true,kind:'flyer',speed:.2,hp:200,hpMax:200}));run(g,3);return g};
+ const a=play(melee),b=play(ranged);
+ assert.ok(a.enemies[0]&&a.enemies[0].hp===200,'melee cannot hit it');assert.ok(!b.enemies[0]||b.enemies[0].hp<200);
+ assert.equal(a.towers.length,1,'flyer does not stop to bite');
+});
+test('type effects: water slows, electric can stun, fire burns',()=>{
+ const g=new Defense({enemyPool:pool,rnd:()=>.05});const e=foe({boss:false});
+ g.applyStatus(e,'WATER',10);assert.ok(e.slow>0);g.applyStatus(e,'ELECTRIC',10);assert.ok(e.stun>0);
+ const f=foe();g.applyStatus(f,'FIRE',20);assert.ok(f.burn.dps>0);
+ const boss=foe({boss:true});g.applyStatus(boss,'ELECTRIC',10);assert.ok(!boss.stun);
+ g.enemies.push(f);g.breakT=99;const h0=f.hp;run(g,2);assert.ok(f.hp<h0,'burn hurts');
+});
+test('kills charge the ultimate, blast hurts everyone and resets; calling a wave early pays',()=>{
+ const g=new Defense({enemyPool:pool,rnd:seeded(2)});g.cur={hp:100};g.breakT=99;
+ assert.equal(g.blast().ok,false);g.charge=BLAST_NEEDED;
+ g.enemies.push(foe({hp:300,hpMax:300}),foe({hp:300,hpMax:300,row:3}));
+ assert.ok(g.blast().ok);assert.ok(g.enemies.every(e=>e.hp<300&&e.stun>0));assert.equal(g.charge,0);
+ const g2=new Defense({enemyPool:pool,rnd:seeded(3)});const e0=g2.energy;const r=g2.callWave();
+ assert.ok(r.ok&&g2.energy>e0);g2.step(.05);assert.equal(g2.wave,1);
+});
+test('enemy kinds unlock with the wave number',()=>{
+ const g=new Defense({enemyPool:pool});
+ assert.deepEqual(g.kindsFor(1),['normal']);assert.ok(g.kindsFor(2).includes('fast'));assert.ok(g.kindsFor(4).includes('flyer'));
+ assert.ok(ENEMY_KINDS.tank.hp>1&&ENEMY_KINDS.fast.speed>1);assert.equal(g.nextWaveInfo().n,1);
 });
