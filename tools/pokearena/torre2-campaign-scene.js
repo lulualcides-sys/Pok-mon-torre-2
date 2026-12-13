@@ -180,6 +180,9 @@ class Campanha extends Phaser.Scene{
    if(!this.textures.exists(key))
     this.load.image(key,'assets/ui/frlg/items/'+file+'.png');
   }
+  // Original FireRed icons of the rare loot sold at the Mart.
+  for(const id of Object.keys(RARE_LOOT))
+   if(!this.textures.exists('torre2-rare-'+id))this.load.image('torre2-rare-'+id,'assets/ui/frlg/items/rare/'+id+'.png');
   // Original FireRed held-item icons (24x24, torre2-held-items/PROVENANCE.json).
   for(const key of Object.keys(HELD_ITEMS))
    if(!this.textures.exists(heldIconKey(key)))this.load.image(heldIconKey(key),HELD_ICON_DIR+key+'.png');
@@ -3688,6 +3691,7 @@ create(){
    nativeRect(rows,18,y,604,40,MENU_UI.panelBorde,6);nativeRect(rows,20,y+2,600,36,0x0a1a46,5);
    const item=MART_ITEMS.find(m=>m.id===id);
    if(item)this.add.image(40,y+20,shopItemSprite(this,item)).setDisplaySize(24,24).setDepth(6);
+   else if(this.textures.exists('torre2-rare-'+id))this.add.image(40,y+20,'torre2-rare-'+id).setDisplaySize(24,24).setDepth(6);
    else this.add.graphics().setDepth(6).fillStyle(rare.color,1).fillTriangle(40,y+8,52,y+20,40,y+32).fillTriangle(40,y+8,28,y+20,40,y+32)
    this.uiLabel(64,y+14,item?item.name:rare.name,9,'#ffffff');
    this.uiLabel(64,y+28,'Na bolsa: ×'+n+(rare?' · item raro':''),7,MENU_UI.tenue);

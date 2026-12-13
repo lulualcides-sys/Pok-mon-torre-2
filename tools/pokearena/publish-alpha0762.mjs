@@ -458,6 +458,20 @@ for(const name of ['Idle','Attack','Shoot','SpAttack','Emit']){
  }
  await fs.writeFile(path.join(target,'PROVENANCE.json'),JSON.stringify(prov,null,1));
 }
+// Owner 2026-12-13: shop uses ORIGINAL sprites only. Rare loot (sold at the Mart)
+// uses the original FireRed icons (pret/pokefirered, pinned, hashes in PROVENANCE.json).
+{
+ const src='tools/pokearena/torre2-rare-items',prov=JSON.parse(await read(path.join(src,'PROVENANCE.json')));
+ must(prov.source==='pret/pokefirered'&&/^[0-9a-f]{40}$/.test(prov.commit),'rare item icon provenance');
+ const keys=Object.keys(prov.items||{});must(keys.length===5,'5 FRLG rare item icons required');
+ const target=path.join(root,'assets/ui/frlg/items/rare');await fs.mkdir(target,{recursive:true});
+ for(const key of keys){
+  must(/^[a-z]+$/.test(key),'bad rare item '+key);
+  const bytes=await fs.readFile(path.join(src,key+'.png'));
+  must(createHash('sha256').update(bytes).digest('hex')===prov.files[key+'.png'],'rare item icon hash mismatch '+key);
+  await fs.writeFile(path.join(target,key+'.png'),bytes);
+ }
+}
 // Owner request 2026-12-12: Surf cooldown was far too fast. The only native Surf
 // below 5s is the 1s ULT slot of Zigzagoon (Kyogre's q slot is already 10s), so
 // raise exactly that one to 5s for Arena, gyms and League. Campaign uses

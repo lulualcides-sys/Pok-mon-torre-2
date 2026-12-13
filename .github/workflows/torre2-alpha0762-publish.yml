@@ -74,6 +74,7 @@ on:
       - 'tools/pokearena/alpha0773-arenas/**'
       - 'tools/pokearena/torre2-arenas/**'
       - 'tools/pokearena/torre2-held-items/**'
+      - 'tools/pokearena/torre2-rare-items/**'
       - '.github/workflows/torre2-alpha0762-publish.yml'
       - 'tests/alpha0762-new-species-moves-browser.cjs'
       - 'tests/alpha0713-hotfix-navigation-browser.cjs'
@@ -161,6 +162,7 @@ on:
       - 'tools/pokearena/alpha0773-arenas/**'
       - 'tools/pokearena/torre2-arenas/**'
       - 'tools/pokearena/torre2-held-items/**'
+      - 'tools/pokearena/torre2-rare-items/**'
   workflow_dispatch:
 
 permissions:
