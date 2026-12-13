@@ -68,6 +68,7 @@ const server=http.createServer(async(req,res)=>{
    const before=await page.evaluate(()=>{
     const core=window.__martCore,c=window.__pt2Game.scene.getScene('campanha');
     return {state:structuredClone(c.__martState),
+     price:core.priceNow(c.__martState,{id:'antidote',price:100}),
      primary:localStorage.getItem(core.SAVE_KEY),
      backup:localStorage.getItem(core.SAVE_BACKUP_KEY)};
    });
@@ -96,7 +97,7 @@ const server=http.createServer(async(req,res)=>{
     return {state:structuredClone(c.__martState),loaded:core.readCampaign(),
      error:c.children.list.some(o=>o.active&&o.getData?.('torre2-mart-save-error')===true)};
    });
-   assert.equal(after.state.money,before.state.money-100,'successful retry price');
+   assert.equal(after.state.money,before.state.money-before.price,'successful retry price');
    assert.equal(after.state.inventory.antidote,before.state.inventory.antidote+1);
    assert.deepEqual(after.loaded,after.state,'retry not persisted');
    assert.equal(after.error,false,'old error survived successful retry');

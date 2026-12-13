@@ -8,6 +8,8 @@ import {createPokemonProgression,totalExperienceForLevel,awardBattleExperience,r
 import {ROSTER} from '../datos.js';
 import {KANTO_ROUTES,routeNode,routeEncounterTable,MART_ITEMS,GYM_TM_REWARDS,martItemUnlocked} from './route-data.js';
 import {captureChance,rollCapture} from './capture-mechanics.js';
+import {marketPrice,dealOfDay,planSale} from './economy.js';
+import {dayKey as marketDayKey} from './daily-missions.js';
 import {equipMove} from './move-pool.js';
 import {currentLevelCap,trainerLevelFor,wildLevelFor,xpRewardFor,awardCampaignExperience,enforceCampaignCap} from './kanto-levels.js';
 import {KANTO_LEVEL_EVOLUTIONS} from './frlg-learnsets.js';
@@ -1160,11 +1162,29 @@ export function resolveWildBattle(s,won,random=Math.random){
    sharedExp:shared.gains,evolutions:shared.evolutions};
  });
 }
+// Daily market (owner list 2, item 10): prices move with the local date and
+// one consumable is on sale. The same numbers feed the shop cards and the purchase.
+export function todaysMarket(s,key=marketDayKey()){
+ const deal=dealOfDay(MART_ITEMS.filter(i=>i.kind!=='tm'&&martItemUnlocked(s,i)).map(i=>i.id),key);
+ return {key,deal};
+}
+export function priceNow(s,item){const m=todaysMarket(s);return marketPrice(item,m.key,m.deal)}
+export function sellItem(s,itemId,count=1){
+ if(inLeague(s))return {ok:false,reason:LEAGUE_LOCKED};
+ const m=todaysMarket(s),plan=planSale(s,itemId,count,MART_ITEMS,m.key);
+ if(!plan.ok)return plan;
+ const changes={...plan.patch,lastMessage:plan.qty+'× vendido por $'+plan.gain+'.'};
+ // Same atomic rule as purchases: persist first, then change the live state.
+ saveCampaign({...s,...changes});
+ Object.assign(s,changes);
+ return {ok:true,qty:plan.qty,gain:plan.gain};
+}
 export function purchaseItem(s,itemId){
  if(inLeague(s))return {ok:false,reason:LEAGUE_LOCKED};
  const item=MART_ITEMS.find(i=>i.id===itemId&&martItemUnlocked(s,i));
  if(!item)return {ok:false,reason:'Item não está disponível nesta cidade.'};
- if(!Number.isFinite(s.money)||s.money<item.price)return {ok:false,reason:'Poké Dollars insuficientes.'};
+ const price=priceNow(s,item);
+ if(!Number.isFinite(s.money)||s.money<price)return {ok:false,reason:'Poké Dollars insuficientes.'};
  if(item.kind==='tm'&&s.inventory.tms.includes(itemId))
   return {ok:false,reason:'Essa TM já está na bolsa.'};
  // Persist the complete purchase before changing live money or inventory.
@@ -1172,8 +1192,8 @@ export function purchaseItem(s,itemId){
  const inventory={...s.inventory,tms:[...s.inventory.tms]};
  if(item.kind==='tm')inventory.tms.push(itemId);
  else inventory[itemId]=(inventory[itemId]||0)+1;
- const changes={money:s.money-item.price,inventory,
-  lastMessage:item.name+' comprado por $'+item.price+'.'};
+ const changes={money:s.money-price,inventory,
+  lastMessage:item.name+' comprado por $'+price+'.'};
  saveCampaign({...s,...changes});
  Object.assign(s,changes);
  return {ok:true,item};

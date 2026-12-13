@@ -47,12 +47,12 @@ test('T23 all Mart items obey unlock stage and charge exactly the listed price',
    assert.deepEqual(before.inventory,stock,'Premature purchase added stock '+item.id);
    assert.deepEqual(core.readCampaign().inventory,stock,'Early shop mutated persisted stock '+item.id);
   }
-  const ready=factory(stage),money=ready.money;
+  const ready=factory(stage),money=ready.money,listed=core.priceNow(ready,item);
   const countBefore=item.kind==='tm'?ready.inventory.tms.filter(x=>x===item.id).length:
    ready.inventory[item.id]||0;
   assert.ok(core.purchaseItem(ready,item.id).ok,'Stage '+stage+' buy '+item.id);
   const saved=core.readCampaign();
-  assert.equal(saved.money,money-item.price,'Exact charge '+item.id);
+  assert.equal(saved.money,money-listed,'Exact charge '+item.id);
   assert.equal(saved.stage,stage,'Purchase cannot advance trainer stage');
   const countAfter=item.kind==='tm'?saved.inventory.tms.filter(x=>x===item.id).length:
    saved.inventory[item.id]||0;
@@ -156,12 +156,12 @@ test('T23 all available gym TM rewards are claimed once, and spending cannot res
 test('T23 insufficient funds and invalid items never mutate monetary checkpoints',()=>{
  for(const item of MART_ITEMS){
   const s=factory(item.minStage??0),start=copy(s.inventory);
-  s.money=item.price-1;core.saveCampaign(s);
+  const today=core.priceNow(s,item);s.money=today-1;core.saveCampaign(s);
   const raw=storage.get(core.SAVE_KEY);
   const result=core.purchaseItem(s,item.id);
   assert.equal(result.ok,false,item.id+' purchased with insufficient money');
   assert.equal(storage.get(core.SAVE_KEY),raw,'Failed charge wrote a checkpoint');
-  assert.equal(s.money,item.price-1);
+  assert.equal(s.money,today-1);
   assert.deepEqual(s.inventory,start);
  }
  fs.mkdirSync('test-evidence',{recursive:true});

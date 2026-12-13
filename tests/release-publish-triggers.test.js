@@ -42,6 +42,7 @@ test('every gameplay module physically overlaid into release triggers QA and pub
   'tools/pokearena/torre2-capture-mechanics.js',
   // Reviewed NEW module 2026-12-12: offline 8-player CPU tournament.
   'tools/pokearena/torre2-torneo-scene.js',
+  'tools/pokearena/torre2-economy.js',
   // Reviewed NEW module (not in the audited build): legacy, rewards, ranking.
   'tools/pokearena/torre2-legacy.js',
   'tools/pokearena/torre2-legendaries.js',

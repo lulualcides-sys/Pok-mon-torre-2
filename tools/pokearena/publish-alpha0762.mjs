@@ -88,6 +88,7 @@ const overlayNames=[
 const newModuleNames=[
  // Owner 2026-12-12: offline 8-player CPU tournament scene.
  ['tools/pokearena/torre2-torneo-scene.js','torre2/torneo-scene.js'],
+ ['tools/pokearena/torre2-economy.js','torre2/economy.js'],
  // Permanent trainer legacy, achievement rewards and the offline ranking code.
  ['tools/pokearena/torre2-legacy.js','torre2/legacy.js'],
  // Legendary encounters (pure rules), imported by campaign-core and campanha.

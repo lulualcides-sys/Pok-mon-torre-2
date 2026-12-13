@@ -41,10 +41,10 @@ function uniqueMembers(s){
 
 test('T05 preserves money, items, wild encounter and capture across reloads',()=>{
  let s=fresh();
- const money=s.money,balls=s.inventory.pokeball;
+ const money=s.money,balls=s.inventory.pokeball,cost=core.priceNow(s,{id:'pokeball',price:200});
  assert.equal(core.purchaseItem(s,'pokeball').ok,true);
  s=checkpoint(s,'purchase');
- assert.equal(s.money,money-200);
+ assert.equal(s.money,money-cost);
  assert.equal(s.inventory.pokeball,balls+1);
  const found=core.startWildEncounter(s,()=>0);
  assert.equal(found.ok,true);
