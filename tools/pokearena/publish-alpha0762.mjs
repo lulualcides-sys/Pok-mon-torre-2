@@ -86,6 +86,8 @@ const overlayNames=[
 // New Torre 2 modules (not in the audited build): written next to the
 // overlays; refused if the audited build already has a file with that name.
 const newModuleNames=[
+ // Owner 2026-12-12: offline 8-player CPU tournament scene.
+ ['tools/pokearena/torre2-torneo-scene.js','torre2/torneo-scene.js'],
  // Permanent trainer legacy, achievement rewards and the offline ranking code.
  ['tools/pokearena/torre2-legacy.js','torre2/legacy.js'],
  // Legendary encounters (pure rules), imported by campaign-core and campanha.
@@ -622,6 +624,30 @@ if(baseAlpha==='1.4.1'){
  gymScene=gymScene.replace(gymMedals,'if(!escena.textures.exists("t2badges")&&!enCola("t2badges"))l.image("t2badges","assets/ui/frlg/badges.png");');
  gymScene=gymScene.replace(gymLoop,gymNew);
  await fs.writeFile(gymSceneFile,gymScene);
+ // Owner request 2026-12-12: 8-player CPU tournament (offline, no save access).
+ const torMenu='{id:"arena",txt:"ARENA",escena:"preparar",ico:"espadas"},{id:"survivors",txt:"SURVIVORS",ico:"llama"}';
+ exactly(ti,torMenu,'tournament menu anchor');
+ ti=ti.replace(torMenu,torMenu+',{id:"torneo",txt:"TOURNAMENT",ico:"corona"}');
+ const torHandler='if(o.id==="survivors")return this.abrirSurvivors();';
+ exactly(ti,torHandler,'tournament menu handler');
+ ti=ti.replace(torHandler,torHandler+'if(o.id==="torneo")return this.abrirTorneo();');
+ const torMethod='abrirSurvivors(){';
+ exactly(ti,torMethod,'tournament method anchor');
+ ti=ti.replace(torMethod,'abrirTorneo(){elegirVarios(this,{n:3,titulo:k=>"TOURNAMENT · PICK POKÉMON "+(k+1)+"/3",previos:[],puede:id=>desbloqueado(id),alElegir:ids=>{const yo=esTactil()?"tactil":padsVivos()[0]??"kbm";this.scene.start("torneo",{equipo:ids,mandos:[yo,yo==="pad0"?"pad1":"pad0"]})}})}'+torMethod);
+ const cmbFile=path.join(dest,'escenas/combate.js');
+ let cmb=await read(cmbFile);
+ const cmbExit='salir(){this.soltarTiempo();if(this.datos.johtoLab)';
+ exactly(cmb,cmbExit,'combat exit');
+ cmb=cmb.replace(cmbExit,'salir(){this.soltarTiempo();if(this.datos.torneo){const t=this.datos.torneo;return this.scene.start("torneo",{campo:t.campo,ronda:t.ronda,equipo:t.equipo,mandos:t.mandos,resultado:this.victorias[0]>=this.paraGanar[0]?1:0})}if(this.datos.johtoLab)');
+ await fs.writeFile(cmbFile,cmb);
+ const mainFile=path.join(dest,'main.js');
+ let mainJs=await read(mainFile);
+ const imp='import{JohtoLab}from"./torre2/johto-lab-scene.js";';
+ const reg='Seleccion,JohtoLab,Combate';
+ exactly(mainJs,imp,'main JohtoLab import');
+ exactly(mainJs,reg,'main scene list');
+ mainJs=mainJs.replace(imp,imp+'import{Torneo}from"./torre2/torneo-scene.js";').replace(reg,'Seleccion,JohtoLab,Torneo,Combate');
+ await fs.writeFile(mainFile,mainJs);
  await fs.writeFile(tFile,ti);
 }
 // CC0 campaign music (campaign-music/PROVENANCE.json), verified by SHA-256.
