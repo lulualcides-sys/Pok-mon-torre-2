@@ -131,6 +131,7 @@ const newModuleNames=[
  ['tools/pokearena/torre2-themes.js','torre2/themes.js'],
  ['tools/pokearena/torre2-defense-core.js','torre2/defense-core.js'],
  ['tools/pokearena/torre2-defense-scene.js','torre2/defense-scene.js'],
+ ['tools/pokearena/torre2-fx-preview-scene.js','torre2/fx-preview-scene.js'],
  // Multiplayer by code (main menu): WebRTC link + emulated room server for
  // the base client's own 1v1 friendly match. Registered in main.js below.
  ['tools/pokearena/torre2-multiplayer-core.js','torre2/multiplayer-core.js'],
@@ -651,7 +652,7 @@ if(baseAlpha==='1.4.1'){
  const reg='Seleccion,JohtoLab,Combate';
  exactly(mainJs,imp,'main JohtoLab import');
  exactly(mainJs,reg,'main scene list');
- mainJs=mainJs.replace(imp,imp+'import{Torneo}from"./torre2/torneo-scene.js";import{Defesa}from"./torre2/defense-scene.js";').replace(reg,'Seleccion,JohtoLab,Torneo,Defesa,Combate');
+ mainJs=mainJs.replace(imp,imp+'import{Torneo}from"./torre2/torneo-scene.js";import{Defesa}from"./torre2/defense-scene.js";import{FxLab}from"./torre2/fx-preview-scene.js";').replace(reg,'Seleccion,JohtoLab,Torneo,Defesa,FxLab,Combate');
  await fs.writeFile(mainFile,mainJs);
  await fs.writeFile(tFile,ti);
 }
