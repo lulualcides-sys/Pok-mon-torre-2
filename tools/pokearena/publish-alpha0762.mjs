@@ -53,6 +53,8 @@ const overlayNames=[
  ['tools/pokearena/torre2-auto-battle.js','torre2/auto-battle.js'],
  ['tools/pokearena/torre2-wobbuffet-native.js','torre2/wobbuffet-native.js'],
  ['tools/pokearena/torre2-gen3-status.js','torre2/gen3-status.js'],
+ // Boss entrance (list 2, item 18): leaders/Elite/Champion only, presentation-only.
+ ['tools/pokearena/torre2-versus-intro.js','torre2/versus-intro.js'],
  // Signed off independently: original Batch24 AoE collision/VFX and current
  // regional Kanto battle logic. Both are part of the existing approved site.
  ['tools/pokearena/batch24/runtime.js','torre2/batch24/runtime.js'],
@@ -132,6 +134,7 @@ const newModuleNames=[
  ['tools/pokearena/torre2-defense-core.js','torre2/defense-core.js'],
  ['tools/pokearena/torre2-defense-scene.js','torre2/defense-scene.js'],
  ['tools/pokearena/torre2-fx-preview-scene.js','torre2/fx-preview-scene.js'],
+ ['tools/pokearena/torre2-boss-entrance.js','torre2/boss-entrance.js'],
  // Multiplayer by code (main menu): WebRTC link + emulated room server for
  // the base client's own 1v1 friendly match. Registered in main.js below.
  ['tools/pokearena/torre2-multiplayer-core.js','torre2/multiplayer-core.js'],

@@ -25,7 +25,6 @@ export class FxLab extends Phaser.Scene{
   this.sub=this.add.text(W/2,H-14,"",{...FONTE,fontSize:"10px",color:"#8aa0c8"}).setOrigin(.5).setDepth(20);
   this.input.keyboard?.on("keydown-ESC",()=>this.scene.start("titulo"));
   STATUS_FX.forEach((s,i)=>this.input.keyboard?.on("keydown-"+["ONE","TWO","THREE","FOUR","FIVE","SIX"][i],()=>this.showStatus(s)));
-  this.input.keyboard?.on("keydown-E",()=>this.evolution("charmander","charmeleon"));
   this.input.keyboard?.on("keydown-B",()=>this.bossIntro());
   if(this.d.auto!==false)this.runDemo();
  }
@@ -228,7 +227,7 @@ export class FxLab extends Phaser.Scene{
   const rl=this.mark(this.add.text(-300,98,role,{...FONTE,fontSize:"11px",color:"#e8eefc",stroke:"#000",strokeThickness:3}).setOrigin(0,.5).setDepth(23));
   const ty=this.mark(this.add.text(-300,116,typeTxt,{...FONTE,fontSize:"10px",color:"#"+accent.toString(16).padStart(6,"0")}).setOrigin(0,.5).setDepth(23));
   const bx={v:-380};this.time.delayedCall(1900,()=>{this.tweens.add({targets:bx,v:0,duration:420,ease:"Cubic.Out"});[nm,rl,ty].forEach((o,i)=>this.tweens.add({targets:o,x:40,duration:420+i*60,delay:60,ease:"Cubic.Out"}))});
-  const vs=this.mark(this.add.text(W/2,H/2-40,"VS",{...FONTE,fontSize:"64px",color:"#ffd84a",stroke:"#7a1010",strokeThickness:8}).setOrigin(.5).setDepth(24).setScale(0).setAngle(-8));
+  const vs=this.mark(this.add.text(W/2,H/2,"VS",{...FONTE,fontSize:"64px",color:"#ffd84a",stroke:"#7a1010",strokeThickness:8}).setOrigin(.5).setDepth(24).setScale(0).setAngle(-8));
   this.time.delayedCall(2500,()=>{this.cameras.main.flash(180,255,255,255);this.tweens.add({targets:vs,scale:1,duration:260,ease:"Back.Out"});this.tweens.add({targets:vs,alpha:0,duration:350,delay:1100})});
   const t0=this.time.now;
   this.events.on("update",this.upd=(time,delta)=>{const t=(this.time.now-t0)/1000,dt=delta/1000;
@@ -245,7 +244,6 @@ export class FxLab extends Phaser.Scene{
  runDemo(){
   const seq=[];
   STATUS_FX.forEach(s=>seq.push([3000,()=>{this.stopStatus();this.showStatus(s)}]));
-  seq.push([6200,()=>this.evolution("charmander","charmeleon")]);
   seq.push([4200,()=>this.bossIntro("BROCK","PEWTER GYM LEADER","onix")]);
   seq.push([3500,()=>{this.stopStatus();this.clear();this.title.setText("FIM");this.sub.setText("")}]);
   let i=0;const next=()=>{const s=seq[i++];if(!s)return;s[1]();this.time.delayedCall(s[0],next)};

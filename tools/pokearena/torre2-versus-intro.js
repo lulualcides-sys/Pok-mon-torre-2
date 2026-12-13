@@ -6,6 +6,7 @@ import {spriteIdForTrainer,addRedPlayer,addFireRedNPC} from './frlg-npc.js';
 import {originalBallSprite} from './ball-sprites.js';
 import {scheduleVsEntry} from './versus-transition.js';
 import {LEADER_DIALOGUE} from './trainer-cards.js';
+import {playBossEntrance,isBossEntrance} from './boss-entrance.js';
 
 const LEADERS=Object.freeze([
  'brock','misty','surge','erika','koga','sabrina','blaine',
@@ -52,6 +53,13 @@ export function playVersusIntro(scene,match,onComplete){
  if(!scene?.scene?.isActive?.()||!scene.add?.container||!scene.tweens?.add||
     !scene.time?.delayedCall||typeof onComplete!=='function')return false;
 
+ // Leaders, Elite Four and Champion get the longer cinematic entrance.
+ if(isBossEntrance(meta.versus)){
+  const idx=LEADERS.indexOf(meta.versus.kind);
+  try{
+   if(playBossEntrance(scene,match,onComplete,{quote:idx>=0?LEADER_DIALOGUE[idx]:null,scheduler:scheduleVsEntry}))return true;
+  }catch(error){console.warn('Torre 2: boss entrance skipped',error)}
+ }
  const overlay=scene.add.container(0,0).setDepth(6500).setAlpha(0);
  overlay.setData('torre2-versus-intro',true);
  const g=scene.add.graphics();overlay.add(g);
