@@ -65,6 +65,7 @@ test('every gameplay module physically overlaid into release triggers QA and pub
   'tools/pokearena/torre2-arena-follow.js',
   'tools/pokearena/torre2-dex-filter.js',
   'tools/pokearena/torre2-dex-extra.js',
+  'tools/pokearena/torre2-themes.js',
   'tools/pokearena/torre2-multiplayer-core.js',
   'tools/pokearena/torre2-multiplayer.js'
  ],'Any changed or added release overlay must be reviewed explicitly');

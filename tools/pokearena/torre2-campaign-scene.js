@@ -16,6 +16,7 @@ import {sfx} from '../sonido.js';
 import {campoTexto} from '../campos.js';
 import {ensureDaily,missionProgress,claimDaily,DAILY_BONUS,claimDailyWithPoints,missionPoints,POINT_SHOP,shopItemState,buyWithPoints,POINTS_PER_MISSION,POINTS_BONUS} from './daily-missions.js';
 import {filterDexRows,paginate,cycle,DEX_SHOW,DEX_SHOW_LABEL,DEX_TYPES,TYPE_LABEL} from './dex-filter.js';
+import {applyTheme,readTheme,saveTheme,nextTheme,THEME_LABEL} from './themes.js';
 import {HABITATS,HABITAT_LABEL,filterByHabitat,moveSheetRows,niceMove,regionGoals,dexTier,nextDexTier} from './dex-extra.js';
 import {FRLG_MACHINES,frlgKnownMoves,frlgUnlockLevel} from './frlg-learnsets.js';
 import {storyFor,markStorySeen,SPEAKERS} from './story.js';
@@ -74,6 +75,8 @@ import {routeNode} from './route-data.js';
 import {kantoDexPageModel,pcPageModel,pcMemberLabel,PC_FILTERS} from './collection-ui.js';
 import {versusOpponentProfile,playVersusIntro} from './versus-intro.js';
 
+// Interface theme (owner list 2, item 17): applied once when the module loads, so every menu draws with it.
+applyTheme(MENU_UI,readTheme());
 const C={gold:'#f8c448',blue:'#6bc4ff',ink:'#090d1c',panel:'#15233a',muted:'#9cb4cd',white:'#f0f5ff'};
 const titleStyle={fontFamily:'Pixelify Sans, monospace',fontSize:'23px',fontStyle:'bold',color:C.gold,stroke:'#000',strokeThickness:3};
 const textStyle={fontFamily:'Pixelify Sans, monospace',fontSize:'13px',color:C.white};
@@ -974,6 +977,8 @@ create(){
    tutorial:()=>this.tutorialScreen(readCampaign()||state,0),
    trade:()=>this.tradeScreen(state),
    lightMode:()=>{this.toggleLightMode();this.renderCampaign(state)},
+   theme:()=>{const n=nextTheme(readTheme());applyTheme(MENU_UI,n);saveTheme(n);this.renderCampaign(state)},
+   themeLabel:()=>'TEMA: '+THEME_LABEL[readTheme()],
    lightLabel:()=>'MODO LEVE: '+(this.lightModeOn()?'ON':'OFF'),
    silph:()=>this.silphScreen(state),
    audio:()=>this.__torre2AudioSettings?.open(),
