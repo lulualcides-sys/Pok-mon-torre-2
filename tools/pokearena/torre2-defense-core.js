@@ -38,7 +38,30 @@ export function towerSpec(def,stage=0){
  const special=sm?{name:sm.nombre,type:sm.tipo,dmg:Math.round(clamp(sm.dano,1,60)*4*clamp(s.atk,.3,3)*(1+stage*.35)),
   every:Math.round(clamp((Number(sm.cd)||6)*1.6,7,16)),hoja:sm.hoja||null,vars:sm.variantes||null,fin:sm.hojaFin||null,cd:0}:null;
  return {id:s.id||s.nombre||'?',types:[...(s.tipos||['NORMAL'])],hp:hp2,hpMax:hp2,dmg:dmg2,every,range,cost,baseCost:cost,ranged,armor:clamp(s.def,.5,2),role,gen,lvl:1,
-  move:lm?.nombre||null,moveType:lm?.tipo||null,hoja:lm?.hoja||null,variantes:lm?.variantes||null,fin:lm?.hojaFin||null,nace:lm?.hojaNace||null,anim:lm?.anim||'Attack',special};
+  move:lm?.nombre||null,moveType:lm?.tipo||null,hoja:lm?.hoja||null,variantes:lm?.variantes||null,fin:lm?.hojaFin||null,nace:lm?.hojaNace||null,vis:moveVisual(lm),anim:lm?.anim||'Attack',special};
+}
+
+// ---- Native move → visual mapping --------------------------------------------
+// Every Pokémon move is drawn with the arena's own VFX sheets (names of the
+// `vfx-*` animations). Moves that carry a native `hoja` keep it; the rest are
+// resolved by form/style/type, so there is never a generic dot.
+const PROJ_TIPO={FIRE:'ember-m',WATER:'gota-a-s',ELECTRIC:'electro-a-s',GRASS:'hoja-a-s',PSYCHIC:'psico-a-s',GHOST:'fatuo-a-s',POISON:'burbuja-veneno',
+ ICE:'espuma',ROCK:'guijarro',GROUND:'lodo',NORMAL:'astonish-a-s',FLYING:'aero-a',BUG:'hilo',DRAGON:'aurasphere',DARK:'nightshade',STEEL:'cuchilla',FIGHTING:'shuriken'};
+const HIT_TIPO={FIRE:'arco-fuego',WATER:'salpicon',ELECTRIC:'thunderbolt-golpe',GRASS:'hoja-corte',PSYCHIC:'psihazimpacto',GHOST:'garra-sombra',ICE:'punohielo',
+ POISON:'mordisco',ROCK:'meteoro-fin',GROUND:'sismo',FLYING:'aletazo',BUG:'xtijera-tajo',DRAGON:'garra-fuerte',DARK:'mordisco-sombra',STEEL:'corte-fuerte',FIGHTING:'impactopuno',NORMAL:'impactopuno'};
+const HIT_ESTILO={golpe:'impactopuno',fuego:'arco-fuego',rayo:'thunderbolt-golpe',hielo:'punohielo',acero:'corte-fuerte',veneno:'mordisco',sombra:'garra-sombra',viento:'aletazo',psiquico:'psihazimpacto'};
+const LANE_FORMA={pulso:'onda',cono:'aero-boca',lluvia:'meteoro-cae',burbujas:'burbuja',clones:'pulsoagua',bolaSombra:'nightshade',tormentaHojas:'hojatormenta-a',
+ embestidas:'acometida',rafaga:'impactopuno',viento:'viento',golpe:'hiperimpacto',rayo:'thunderbolt-golpe',chorro:'chorro-a'};
+const LANE_TIPO={FIRE:'incinerate',WATER:'chorro-a',ELECTRIC:'thunderbolt-golpe',GRASS:'hojatormenta-a',PSYCHIC:'psirayo',GHOST:'nightshade',ICE:'punohielo',POISON:'burbuja-veneno',
+ ROCK:'meteoro-cae',GROUND:'sismo',FLYING:'viento',BUG:'xtijera-tajo',DRAGON:'hiperbrasa',DARK:'nightshade',STEEL:'corte-fuerte',FIGHTING:'impactopuno',NORMAL:'hiperimpacto'};
+const up=t=>String(t||'NORMAL').toUpperCase();
+export function moveVisual(m,{special=false}={}){
+  if(!m)return {mode:'proj',proj:'astonish-a-s',hit:'impactopuno',lane:'hiperimpacto'};
+  const t=up(m.tipo||m.type),f=m.forma,es=m.estilo;
+  const melee=f==='tajo'||f==='golpe';
+  const hit=m.hojaFin||(melee?(HIT_ESTILO[es]||HIT_TIPO[t]):HIT_TIPO[t])||'impactopuno';
+  const lane=(m.hoja&&!m.hoja.includes('?')?m.hoja:null)||LANE_FORMA[f]&&(f==='chorro'||f==='rayo'?LANE_TIPO[t]||LANE_FORMA[f]:LANE_FORMA[f])||LANE_TIPO[t]||'hiperimpacto';
+  return {mode:melee&&!special?'melee':'proj',proj:m.hoja||PROJ_TIPO[t]||'astonish-a-s',nace:m.hojaNace||null,vars:m.variantes||null,hit,lane,laneVars:m.variantes||null};
 }
 // Wave n: how many enemies, how tough, how fast. Every 5th wave has a boss.
 export function waveSpec(n){
@@ -159,8 +182,8 @@ export class Defense{
    t.cd=t.every;
    const vi=t.variantes?.length?t.variantes[Math.floor(this.rnd()*t.variantes.length)%t.variantes.length]:null;const hoja=t.hoja&&vi?t.hoja.replace('?',vi):t.hoja;const nace=t.nace&&vi?t.nace.replace('?',vi):t.nace;
    const sid=this.nextId++;
-   this.shots.push({id:sid,row:t.row,x:t.col+.6,dmg:t.dmg,type:t.moveType||t.types[0],speed:7,from:t.uid,air:t.ranged,hoja,nace,fin:t.fin});
-   this.events.push({type:'shoot',uid:t.uid,row:t.row,col:t.col,move:t.move});
+   this.shots.push({id:sid,row:t.row,x:t.col+.6,dmg:t.dmg,type:t.moveType||t.types[0],speed:7,from:t.uid,air:t.ranged,hoja,nace,fin:t.fin,vis:t.vis});
+   this.events.push({type:'shoot',uid:t.uid,row:t.row,col:t.col,move:t.move,melee:t.vis?.mode==='melee'});
   }
   // Native second move: a lane-wide special every few seconds.
   for(const t of this.towers){
@@ -179,7 +202,7 @@ export class Defense{
    if(hit){
     const m=this.eff(s.type,hit.types),d=Math.max(1,Math.round(s.dmg*m));
     hit.hp-=d;s.dead=true;this.applyStatus(hit,s.type,d);
-    this.events.push({type:'hit',row:s.row,x:s.x,mult:m,fin:s.fin});
+    this.events.push({type:'hit',row:s.row,x:s.x,mult:m,fin:s.fin,vis:s.vis});
    }else if(s.x>COLS+1)s.dead=true;
   }
   this.shots=this.shots.filter(s=>!s.dead);
