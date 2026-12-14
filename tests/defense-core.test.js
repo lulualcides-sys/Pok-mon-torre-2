@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Defense,towerSpec,waveSpec,COLS,ROWS,loadBest,saveBest,START_ENERGY,MAX_LEVEL,BLAST_NEEDED,ENEMY_KINDS} from '../tools/pokearena/torre2-defense-core.js';
+import {moveVisual,Defense,towerSpec,waveSpec,COLS,ROWS,loadBest,saveBest,START_ENERGY,MAX_LEVEL,BLAST_NEEDED,ENEMY_KINDS} from '../tools/pokearena/torre2-defense-core.js';
 const seeded=(seed=7)=>()=>(seed=seed*16807%2147483647)/2147483647;
 const mon={id:'pikachu',hp:70,atk:1,def:1,vel:118,tipos:['ELECTRIC'],rol:'DISTANCIA'};
 const pool=[{id:'rattata',types:['NORMAL']},{id:'geodude',types:['ROCK','GROUND']}];
@@ -121,4 +121,12 @@ test('a tower with a native kit fires the Pokémon real basic attack and has a n
  assert.ok(shot&&shot.move==='Thunder Shock');assert.ok(spec&&spec.name==='Swift');
  assert.ok(g.enemies[0].hp<900);
  g.shots.length||g.towers[0].cd>0;
+});
+test('every move resolves to a native visual, never a generic dot',()=>{
+ const m=moveVisual({forma:'tajo',estilo:'fuego',tipo:'FIRE',dano:5});
+ assert.equal(m.mode,'melee');assert.equal(m.hit,'arco-fuego');
+ const p=moveVisual({forma:'proyectil',tipo:'WATER',hoja:'gota-?-s',variantes:['a'],hojaFin:'salpicadura'});
+ assert.equal(p.mode,'proj');assert.equal(p.hit,'salpicadura');
+ assert.ok(moveVisual({forma:'proyectil',estilo:'sonido',tipo:'FLYING'}).proj);
+ assert.ok(moveVisual(null).proj);
 });

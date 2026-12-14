@@ -10,6 +10,8 @@ import {Defense,towerSpec,COLS,ROWS,loadBest,saveBest,MAX_LEVEL,BLAST_NEEDED,KIN
 
 const COR={fundo:0x0b1426,painel:0x15243f,borda:0x3b5b8c,ouro:0xf5c542,texto:"#e8eefc",tenue:"#8aa0c8",bom:"#86efac",mau:"#fca5a5"};
 const FONTE={fontFamily:"'Pixelify Sans',monospace"};
+const ARENAS=["assets/arenas/ovaladas/estadio-amplia.jpg","assets/arenas/ovaladas/neon-amplia.jpg","assets/arenas/ovaladas/ruinas-amplia.jpg","assets/arenas/ovaladas/crater-amplia.jpg",
+ "assets/arenas/gimnasios/celadon-amplia.jpg","assets/arenas/gimnasios/cerulean-amplia.jpg","assets/arenas/gimnasios/vermilion-amplia.jpg","assets/arenas/gimnasios/saffron-amplia.jpg","assets/arenas/gimnasios/blackthorn-amplia.jpg","assets/arenas/gimnasios/fuchsia-amplia.jpg"];
 const X0=46,Y0=40,CW=58,CH=44;
 const portraitKey=dex=>"torre2-portrait-"+String(dex).padStart(4,"0");
 const portraitUrl=dex=>"assets/pmd/"+String(dex).padStart(4,"0")+"/portrait.png";
@@ -21,7 +23,11 @@ function speciesInfo(id){
 export class Defesa extends Phaser.Scene{
  constructor(){super("defesa")}
  init(data){this.d=data||{}}
- preload(){try{vfx.cargarHojas(this)}catch{}}
+ preload(){
+  try{vfx.cargarHojas(this)}catch{}
+  this.arenaKey=ARENAS[Math.floor(Math.random()*ARENAS.length)];
+  this.load.image("df-arena",this.arenaKey);
+ }
  create(){
   try{vfx.crearAnimsHojas(this)}catch{}
   const d=this.d;
@@ -48,16 +54,31 @@ export class Defesa extends Phaser.Scene{
   this.input.keyboard?.on("keydown-SPACE",()=>this.ult());
  }
  t(x,y,s,size=10,color=COR.texto,o=.5){return this.add.text(x,y,s,{...FONTE,fontSize:size+"px",color,align:"center"}).setOrigin(o,.5)}
+ ball(L,x,y,r){L.fillStyle(0x000000,.4).fillEllipse(x,y+r,r*2,5);L.fillStyle(0xe83040,1).fillCircle(x,y,r);L.fillStyle(0xf4f4f4,1).slice(x,y,r,0,Math.PI,false).fillPath();L.fillStyle(0x222222,1).fillRect(x-r,y-1,r*2,2).fillCircle(x,y,3.5);L.fillStyle(0xffffff,1).fillCircle(x,y,2)}
  drawField(){
-  const g=this.top;
-  g.clear();
-  g.fillStyle(0x10203a,1).fillRect(0,0,ANCHO,ALTO);
-  g.fillStyle(0x24406e,1).fillRect(0,Y0,X0-4,ROWS*CH);
-  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
-   g.fillStyle((r+c)%2?0x1d4a35:0x225a40,1).fillRect(X0+c*CW,Y0+r*CH,CW-1,CH-1);
+  const g=this.top;g.clear();
+  (this.bgG=this.bgG||this.add.graphics().setDepth(0)).clear().fillStyle(0x070d1a,1).fillRect(0,0,ANCHO,ALTO);
+  const W=COLS*CW,H=ROWS*CH;
+  // Real arena art (same backgrounds as the game's arenas), covering the whole field.
+  if(this.textures.exists("df-arena")){
+   const src=this.textures.get("df-arena").getSourceImage(),k=Math.max((W+X0)/src.width,(H+16)/src.height);
+   this.add.image(X0+W/2,Y0+H/2,"df-arena").setScale(k).setDepth(0.5);
+   this.maskShape=this.make.graphics({x:0,y:0,add:false});this.maskShape.fillRect(X0-4,Y0-2,W+8,H+4);
+   this.children.list.find(o=>o.texture?.key==="df-arena")?.setMask(this.maskShape.createGeometryMask());
   }
-  g.fillStyle(0x7a2a3a,.5).fillRect(X0+(COLS-1)*CW,Y0,CW-1,ROWS*CH-1);
-  this.t(X0+(COLS-1)*CW+CW/2,Y0+ROWS*CH/2,"ENTRADA",8,"#ffb0b0").setAngle(90);
+  // Lanes: soft translucent bands + thin guides, no flat checker.
+  for(let r=0;r<ROWS;r++){
+   g.fillStyle(r%2?0x000000:0xffffff,r%2?.22:.06).fillRect(X0,Y0+r*CH,W,CH);
+   g.lineStyle(1,0xffffff,.16).lineBetween(X0,Y0+r*CH,X0+W,Y0+r*CH);
+  }
+  g.lineStyle(1,0xffffff,.16).lineBetween(X0,Y0+H,X0+W,Y0+H);
+  for(let c=1;c<COLS;c++)g.lineStyle(1,0xffffff,.07).lineBetween(X0+c*CW,Y0,X0+c*CW,Y0+H);
+  // Home column (trainer side) and the enemy entrance, each glowing in its own colour.
+  g.fillStyle(0x2a62c8,.28).fillRect(X0,Y0,CW,H);
+  g.fillStyle(0xc22a3e,.34).fillRect(X0+(COLS-1)*CW,Y0,CW,H);
+  g.lineStyle(2,0x7ab4ff,.9).strokeRect(X0-1,Y0-1,W+2,H+2);
+  g.fillStyle(0x0b1730,1).fillRect(0,Y0-2,X0-4,H+4);
+  this.t(X0+(COLS-1)*CW+CW/2,Y0+H/2,"ENTRADA",8,"#ffd0d0").setAngle(90).setDepth(0.5);
  }
  buildTray(){
   this.cards=[];
@@ -90,7 +111,10 @@ export class Defesa extends Phaser.Scene{
   this.focusUI=[];
  }
  togglePause(){this.paused=!this.paused;this.pauseBtn.t.setText(this.paused?"VOLTAR":"PAUSA")}
- ult(){const r=this.game_.blast();if(r.ok){this.cameras.main.flash(180,255,255,255);this.flash("ULTIMATE!")}else this.flash("carregue abatendo inimigos")}
+ ult(){const r=this.game_.blast();if(r.ok){this.cameras.main.flash(180,255,255,255);this.cameras.main.shake(350,.012);this.flash("ULTIMATE!");
+  // native Hyper Beam finale: charge-up on every tower, shockwave down every lane
+  for(const t of this.game_.towers)this.sprite1("hipercarga-3",X0+t.col*CW+CW/2,Y0+t.row*CH+CH/2,{scale:1.2});
+  for(let r2=0;r2<ROWS;r2++)for(let c=1;c<COLS;c+=2)this.sprite1("hiperboom",X0+c*CW+CW/2,Y0+r2*CH+CH/2,{scale:1.5,delay:c*55})}else this.flash("carregue abatendo inimigos")}
  callWave(){const r=this.game_.callWave();if(r.ok)this.flash("+⚡"+r.bonus+" onda chamada")}
  button(x,y,w,h,label,fn){
   const r=this.add.rectangle(x,y,w,h,COR.painel).setStrokeStyle(2,COR.ouro).setDepth(3).setInteractive({useHandCursor:true});
@@ -188,11 +212,18 @@ export class Defesa extends Phaser.Scene{
   if(kind==="tower"&&atkAnim)this.sheet(dex,atkAnim,r=>{if(r)u.atkKey=r.key+"-r"+row});
   return u;
  }
+ resolve(name,vars){
+  if(!name)return null;
+  const names=name.includes("?")?(vars?.length?vars:["a","b","c"]).map(v=>name.replace("?",v)):[name];
+  return names.find(k=>vfx.hay(this,k))||null;
+ }
  shotFx(sh){
-  if(!sh.hoja||!vfx.hay(this,sh.hoja))return null;
-  const px=X0+sh.x*CW,py=Y0+sh.row*CH+CH/2,nace=sh.nace&&vfx.hay(this,sh.nace)?sh.nace:null;
-  const sp=vfx.spriteHoja(this,nace||sh.hoja,px,py).setDepth(6);
-  if(nace)sp.chain("vfx-"+sh.hoja);
+  const v=sh.vis||{};if(v.mode==="melee")return null;
+  const px=X0+sh.x*CW,py=Y0+sh.row*CH+CH/2;
+  const main=this.resolve(sh.hoja,v.vars)||this.resolve(v.proj,v.vars)||this.resolve("astonish-a-s");
+  const nace=sh.nace&&vfx.hay(this,sh.nace)?sh.nace:null;
+  const sp=vfx.spriteHoja(this,nace||main,px,py).setDepth(6).setScale(1.5);
+  if(nace&&main)sp.chain("vfx-"+main);
   return sp;
  }
  sprite1(name,x,y,{vars=null,scale=1.4,delay=0,rot=0}={}){
@@ -210,18 +241,18 @@ export class Defesa extends Phaser.Scene{
   for(const ev of g.drain()){
    if(ev.type==="wave"){const k=ev.kinds.filter(x=>x!=="normal").map(x=>KIND_LABEL[x]).join(", ");this.flash((ev.boss?"ONDA "+ev.n+" · CHEFE!":"ONDA "+ev.n)+(k?"  ·  "+k:""))}
    if(ev.type==="life")this.cameras.main.shake(120,.004);
-   if(ev.type==="hit"){const hx=X0+ev.x*CW,hy=Y0+ev.row*CH+CH/2;if(!this.sprite1(ev.fin,hx,hy,{scale:1.6})&&ev.mult>1)this.fx.push({x:hx,y:hy,t:.25,c:0xffe08a});
+   if(ev.type==="hit"){const hx=X0+ev.x*CW,hy=Y0+ev.row*CH+CH/2;this.sprite1(ev.fin||ev.vis?.hit,hx,hy,{scale:ev.vis?.mode==="melee"?1.7:1.5});
     if(ev.mult>1)this.pop(hx,hy-24,"SUPER!","#ffe08a");else if(ev.mult<1)this.pop(hx,hy-24,"fraco","#9aa8c8")}
-   if(ev.type==="shoot"){const u=this.units.get(ev.uid);if(u?.spr&&u.atkKey&&u.spr.play){u.spr.play(u.atkKey);u.spr.once("animationcomplete",()=>{if(u.spr?.active&&u.idleKey)u.spr.play(u.idleKey)})}}
-   if(ev.type==="special"){const bx=X0+ev.col*CW+CW/2,by=Y0+ev.row*CH;this.pop(bx,by-2,ev.name+"!","#ffffff");
-    const yy=by+CH/2,last=Math.max(ev.col+1,...ev.xs,ev.col+3);
-    // the native move sheet sweeps the whole lane, then the native impact on each target
-    for(let c=ev.col+1,i=0;c<=Math.min(COLS-1,Math.ceil(last));c++,i++)this.sprite1(ev.hoja||ev.fin,X0+c*CW+CW/2,yy,{vars:ev.vars,scale:1.5,delay:i*70});
-    for(const x of ev.xs)this.sprite1(ev.fin||ev.hoja,X0+x*CW,yy,{vars:ev.vars,scale:1.6,delay:150})}
+   if(ev.type==="shoot"){const u=this.units.get(ev.uid);if(u?.spr&&ev.melee)this.tweens.add({targets:u.spr,x:u.spr.x+18,duration:90,yoyo:true});if(u?.spr&&u.atkKey&&u.spr.play){u.spr.play(u.atkKey);u.spr.once("animationcomplete",()=>{if(u.spr?.active&&u.idleKey)u.spr.play(u.idleKey)})}}
+   if(ev.type==="special"){const bx=X0+ev.col*CW+CW/2,by=Y0+ev.row*CH,yy=by+CH/2,v=ev.vis||{};this.pop(bx,by-2,ev.name+"!","#ffffff");
+    const lane=this.resolve(ev.hoja,ev.vars)||this.resolve(v.lane,v.laneVars)||this.resolve(v.proj,v.vars);
+    // the move's own animation runs down the whole lane, then its native impact lands on every target
+    for(let c=ev.col+1,i=0;c<COLS-1;c++,i++)this.sprite1(lane,X0+c*CW+CW/2,yy,{scale:1.6,delay:i*80});
+    for(const x of ev.xs)this.sprite1(ev.fin||v.hit,X0+x*CW,yy,{scale:1.8,delay:180})}
    if(ev.type==="gen")this.pop(X0+ev.col*CW+CW/2,Y0+ev.row*CH+8,"+"+ev.amount);
    if(ev.type==="mower"){this.mowerFx=this.mowerFx||[];this.mowerFx.push({row:ev.row,x:0});this.cameras.main.shake(160,.006)}
    if(ev.type==="upgrade")this.pop(X0+ev.col*CW+CW/2,Y0+ev.row*CH+8,"Nv"+ev.lvl,"#86efac");
-   if(ev.type==="blast")this.fx.push({x:ANCHO/2,y:Y0+ROWS*CH/2,t:.5,c:0xffffff,big:true});
+   
    if(ev.type==="over")this.fim();
   }
   const L=this.layer;L.clear();
@@ -229,9 +260,9 @@ export class Defesa extends Phaser.Scene{
   // Lane mowers (last defense).
   for(let r=0;r<ROWS;r++){
    const y=Y0+r*CH+CH/2;
-   if(g.mowers[r]){L.fillStyle(0xe8c030,1).fillRect(6,y-8,28,16).fillStyle(0xb02030,1).fillRect(8,y-6,10,12).fillStyle(0x111111,1).fillCircle(12,y+9,4).fillCircle(28,y+9,4)}
+   if(g.mowers[r]){this.ball(L,22,y,10)}
   }
-  for(const m of this.mowerFx||[]){m.x+=dt*520;const y=Y0+m.row*CH+CH/2;L.fillStyle(0xe8c030,1).fillRect(m.x,y-8,28,16).lineStyle(3,0xffffff,.5).lineBetween(0,y,m.x,y)}
+  for(const m of this.mowerFx||[]){m.x+=dt*520;const y=Y0+m.row*CH+CH/2;this.ball(L,m.x,y,11);L.lineStyle(3,0xffffff,.35).lineBetween(0,y,m.x,y)}
   this.mowerFx=(this.mowerFx||[]).filter(m=>m.x<ANCHO);
   // Focus ring
   if(this.focus&&!g.towerAt(this.focus.r,this.focus.c))this.setFocus(null);
@@ -264,9 +295,6 @@ export class Defesa extends Phaser.Scene{
    if(sp===undefined){sp=this.shotFx(s);this.shotSprites.set(s.id,sp)}
    const sx=X0+s.x*CW,sy=Y0+s.row*CH+CH/2;
    if(sp){sp.setPosition(Math.round(sx),Math.round(sy));continue}
-   const col=TIPOS?.[s.type]??0xffffff;
-   L.fillStyle(0x000000,.5).fillCircle(sx,sy+1,5);
-   L.fillStyle(col,1).fillCircle(sx,sy,4);
   }
   for(const [id,sp] of this.shotSprites)if(!alive.has(id)){sp?.destroy?.();this.shotSprites.delete(id)}
   for(const o of g.orbs){
