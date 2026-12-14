@@ -195,7 +195,14 @@ export class Defesa extends Phaser.Scene{
   if(nace)sp.chain("vfx-"+sh.hoja);
   return sp;
  }
- sprite1(name,x,y){try{if(name&&vfx.hay(this,name))return vfx.efectoHoja(this,name,x,y,{prof:7})}catch{}return null}
+ sprite1(name,x,y,{vars=null,scale=1.4,delay=0,rot=0}={}){
+  const go=()=>{try{
+   const names=name?(name.includes("?")?(vars?.length?vars:["a","b","c"]).map(v=>name.replace("?",v)):[name]):[];
+   const n=names.find(k=>vfx.hay(this,k));if(!n)return;
+   vfx.efectoHoja(this,n,x,y,{prof:7,rot}).setScale(scale)}catch{}};
+  if(!name)return false;
+  if(delay>0)this.time.delayedCall(delay,go);else go();
+  return true}
  update(time,delta){
   if(!this.game_)return;
   const g=this.game_,dt=delta/1000;
@@ -203,12 +210,14 @@ export class Defesa extends Phaser.Scene{
   for(const ev of g.drain()){
    if(ev.type==="wave"){const k=ev.kinds.filter(x=>x!=="normal").map(x=>KIND_LABEL[x]).join(", ");this.flash((ev.boss?"ONDA "+ev.n+" · CHEFE!":"ONDA "+ev.n)+(k?"  ·  "+k:""))}
    if(ev.type==="life")this.cameras.main.shake(120,.004);
-   if(ev.type==="hit"){const hx=X0+ev.x*CW,hy=Y0+ev.row*CH+CH/2;if(!this.sprite1(ev.fin,hx,hy)&&ev.mult>1)this.fx.push({x:hx,y:hy,t:.25,c:0xffe08a});
+   if(ev.type==="hit"){const hx=X0+ev.x*CW,hy=Y0+ev.row*CH+CH/2;if(!this.sprite1(ev.fin,hx,hy,{scale:1.6})&&ev.mult>1)this.fx.push({x:hx,y:hy,t:.25,c:0xffe08a});
     if(ev.mult>1)this.pop(hx,hy-24,"SUPER!","#ffe08a");else if(ev.mult<1)this.pop(hx,hy-24,"fraco","#9aa8c8")}
    if(ev.type==="shoot"){const u=this.units.get(ev.uid);if(u?.spr&&u.atkKey&&u.spr.play){u.spr.play(u.atkKey);u.spr.once("animationcomplete",()=>{if(u.spr?.active&&u.idleKey)u.spr.play(u.idleKey)})}}
    if(ev.type==="special"){const bx=X0+ev.col*CW+CW/2,by=Y0+ev.row*CH;this.pop(bx,by-2,ev.name+"!","#ffffff");
-    const col=TIPOS?.[ev.tipo]??0xffffff;this.fx.push({beam:true,row:ev.row,x:bx,t:.35,c:col});
-    for(const x of ev.xs)this.sprite1(ev.fin||ev.hoja,X0+x*CW,by+CH/2)}
+    const yy=by+CH/2,last=Math.max(ev.col+1,...ev.xs,ev.col+3);
+    // the native move sheet sweeps the whole lane, then the native impact on each target
+    for(let c=ev.col+1,i=0;c<=Math.min(COLS-1,Math.ceil(last));c++,i++)this.sprite1(ev.hoja||ev.fin,X0+c*CW+CW/2,yy,{vars:ev.vars,scale:1.5,delay:i*70});
+    for(const x of ev.xs)this.sprite1(ev.fin||ev.hoja,X0+x*CW,yy,{vars:ev.vars,scale:1.6,delay:150})}
    if(ev.type==="gen")this.pop(X0+ev.col*CW+CW/2,Y0+ev.row*CH+8,"+"+ev.amount);
    if(ev.type==="mower"){this.mowerFx=this.mowerFx||[];this.mowerFx.push({row:ev.row,x:0});this.cameras.main.shake(160,.006)}
    if(ev.type==="upgrade")this.pop(X0+ev.col*CW+CW/2,Y0+ev.row*CH+8,"Nv"+ev.lvl,"#86efac");
@@ -247,9 +256,6 @@ export class Defesa extends Phaser.Scene{
    L.fillStyle(0x000000,.6).fillRect(x-w/2,y-size/2-5,w,4).fillStyle(0xff6b6b,1).fillRect(x-w/2,y-size/2-5,w*Math.max(0,e.hp/e.hpMax),4);
    if(e.boss)L.lineStyle(2,0xffd23f,1).strokeRect(x-w/2-1,y-size/2-1,w+2,size+2);
    if(e.kind==="tank")L.lineStyle(2,0x8892a8,1).strokeRect(x-w/2-1,y-size/2-1,w+2,size+2);
-   if(e.slow>0)L.fillStyle(0x7ad0ff,1).fillRect(x-w/2,y+size/2-4,6,4);
-   if(e.burn)L.fillStyle(0xff8a2a,1).fillRect(x-w/2+8,y+size/2-4,6,4);
-   if(e.stun>0)L.fillStyle(0xffe14a,1).fillRect(x-w/2+16,y+size/2-4,6,4);
   }
   this.shotSprites=this.shotSprites||new Map();const alive=new Set();
   for(const s of g.shots){
