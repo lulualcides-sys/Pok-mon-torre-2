@@ -67,8 +67,9 @@ export class Defesa extends Phaser.Scene{
    this.children.list.find(o=>o.texture?.key==="df-arena")?.setMask(this.maskShape.createGeometryMask());
   }
   // Lanes: soft translucent bands + thin guides, no flat checker.
+  g.fillStyle(0x050b18,.42).fillRect(X0,Y0,W,H);
   for(let r=0;r<ROWS;r++){
-   g.fillStyle(r%2?0x000000:0xffffff,r%2?.22:.06).fillRect(X0,Y0+r*CH,W,CH);
+   g.fillStyle(r%2?0x000000:0xffffff,r%2?.2:.09).fillRect(X0,Y0+r*CH,W,CH);
    g.lineStyle(1,0xffffff,.16).lineBetween(X0,Y0+r*CH,X0+W,Y0+r*CH);
   }
   g.lineStyle(1,0xffffff,.16).lineBetween(X0,Y0+H,X0+W,Y0+H);
@@ -78,6 +79,8 @@ export class Defesa extends Phaser.Scene{
   g.fillStyle(0xc22a3e,.34).fillRect(X0+(COLS-1)*CW,Y0,CW,H);
   g.lineStyle(2,0x7ab4ff,.9).strokeRect(X0-1,Y0-1,W+2,H+2);
   g.fillStyle(0x0b1730,1).fillRect(0,Y0-2,X0-4,H+4);
+  g.fillStyle(0x0b1730,.92).fillRect(X0-4,2,W+8,Y0-8).lineStyle(1,0x3b5b8c,1).strokeRect(X0-4,2,W+8,Y0-8);
+  for(let i=0;i<14;i++)g.fillStyle(0x000000,.05).fillRect(X0,Y0+H-i*2,W,2);
   this.t(X0+(COLS-1)*CW+CW/2,Y0+H/2,"ENTRADA",8,"#ffd0d0").setAngle(90).setDepth(0.5);
  }
  buildTray(){
