@@ -36,7 +36,7 @@ export function towerSpec(def,stage=0){
  // Second native move (HAB 3 / ULT / HAB 2) becomes a periodic lane-wide special.
  const sm=[s.kit?.q,s.kit?.e,s.kit?.rmb].find(m=>m&&Number(m.dano)>0&&m.forma!=='dash');
  const special=sm?{name:sm.nombre,type:sm.tipo,dmg:Math.round(clamp(sm.dano,1,60)*4*clamp(s.atk,.3,3)*(1+stage*.35)),
-  every:Math.round(clamp((Number(sm.cd)||6)*1.6,7,16)),hoja:sm.hoja||null,fin:sm.hojaFin||null,cd:0}:null;
+  every:Math.round(clamp((Number(sm.cd)||6)*1.6,7,16)),hoja:sm.hoja||null,vars:sm.variantes||null,fin:sm.hojaFin||null,cd:0}:null;
  return {id:s.id||s.nombre||'?',types:[...(s.tipos||['NORMAL'])],hp:hp2,hpMax:hp2,dmg:dmg2,every,range,cost,baseCost:cost,ranged,armor:clamp(s.def,.5,2),role,gen,lvl:1,
   move:lm?.nombre||null,moveType:lm?.tipo||null,hoja:lm?.hoja||null,variantes:lm?.variantes||null,fin:lm?.hojaFin||null,nace:lm?.hojaNace||null,anim:lm?.anim||'Attack',special};
 }
@@ -105,7 +105,7 @@ export class Defense{
  blast(){
   if(this.charge<BLAST_NEEDED||this.over)return {ok:false};
   const dmg=Math.round((this.cur?.hp||50)*.45);
-  for(const e of this.enemies){e.hp-=dmg;if(!e.boss)e.stun=Math.max(e.stun||0,1.5)}
+  for(const e of this.enemies){e.hp-=dmg}
   this.charge=0;this.events.push({type:'blast'});return {ok:true,dmg};
  }
  collectOrb(uid){
@@ -128,10 +128,7 @@ export class Defense{
    hp,hpMax:hp,speed:w.speed*k.speed*(entry.boss?.7:1),boss:entry.boss,biteDps:w.biteDps*(entry.boss?2:1),biting:null});
  }
  // Type effects of a hit: water/ice slow, electric may stun, fire/poison burn.
- applyStatus(e,type,dmg){
-  if(type==='WATER'||type==='ICE')e.slow=1.6;
-  else if(type==='ELECTRIC'&&!e.boss&&this.rnd()<.2)e.stun=Math.max(e.stun||0,.7);
-  else if(type==='FIRE'||type==='POISON')e.burn={dps:Math.max(1,dmg*.25),t:3};
+ applyStatus(){ /* sem status: o foco são os efeitos visuais dos golpes */
  }
  step(dt){
   if(this.over)return;
@@ -173,7 +170,7 @@ export class Defense{
    if(!targets.length){sp.cd=0;continue}
    sp.cd=sp.every;
    for(const e of targets){const m=this.eff(sp.type||t.types[0],e.types);e.hp-=Math.max(1,Math.round(sp.dmg*m));this.applyStatus(e,sp.type,sp.dmg)}
-   this.events.push({type:'special',uid:t.uid,row:t.row,col:t.col,name:sp.name,tipo:sp.type,hoja:sp.hoja,fin:sp.fin,xs:targets.map(e=>e.x)});
+   this.events.push({type:'special',uid:t.uid,row:t.row,col:t.col,name:sp.name,tipo:sp.type,hoja:sp.hoja,vars:sp.vars,fin:sp.fin,xs:targets.map(e=>e.x)});
   }
   // Shots fly right and hit the first enemy they reach.
   for(const s of this.shots){

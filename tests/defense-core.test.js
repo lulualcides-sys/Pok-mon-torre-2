@@ -92,18 +92,15 @@ test('flyers pass over towers and only ranged Pokémon can hit them',()=>{
  assert.ok(a.enemies[0]&&a.enemies[0].hp===200,'melee cannot hit it');assert.ok(!b.enemies[0]||b.enemies[0].hp<200);
  assert.equal(a.towers.length,1,'flyer does not stop to bite');
 });
-test('type effects: water slows, electric can stun, fire burns',()=>{
- const g=new Defense({enemyPool:pool,rnd:()=>.05});const e=foe({boss:false});
- g.applyStatus(e,'WATER',10);assert.ok(e.slow>0);g.applyStatus(e,'ELECTRIC',10);assert.ok(e.stun>0);
- const f=foe();g.applyStatus(f,'FIRE',20);assert.ok(f.burn.dps>0);
- const boss=foe({boss:true});g.applyStatus(boss,'ELECTRIC',10);assert.ok(!boss.stun);
- g.enemies.push(f);g.breakT=99;const h0=f.hp;run(g,2);assert.ok(f.hp<h0,'burn hurts');
+test('moves carry no status effects: only damage and visuals',()=>{
+  const g=new Defense({enemyPool:pool,rnd:seeded(1)});const e=foe();g.applyStatus(e,'ELECTRIC',10);g.applyStatus(e,'FIRE',10);g.applyStatus(e,'WATER',10);
+  assert.ok(!e.stun&&!e.burn&&!e.slow);
 });
 test('kills charge the ultimate, blast hurts everyone and resets; calling a wave early pays',()=>{
  const g=new Defense({enemyPool:pool,rnd:seeded(2)});g.cur={hp:100};g.breakT=99;
  assert.equal(g.blast().ok,false);g.charge=BLAST_NEEDED;
  g.enemies.push(foe({hp:300,hpMax:300}),foe({hp:300,hpMax:300,row:3}));
- assert.ok(g.blast().ok);assert.ok(g.enemies.every(e=>e.hp<300&&e.stun>0));assert.equal(g.charge,0);
+ assert.ok(g.blast().ok);assert.ok(g.enemies.every(e=>e.hp<300));assert.equal(g.charge,0);
  const g2=new Defense({enemyPool:pool,rnd:seeded(3)});const e0=g2.energy;const r=g2.callWave();
  assert.ok(r.ok&&g2.energy>e0);g2.step(.05);assert.equal(g2.wave,1);
 });
