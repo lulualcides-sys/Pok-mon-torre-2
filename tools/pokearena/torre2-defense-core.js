@@ -34,7 +34,7 @@ export function towerSpec(def,stage=0){
  if(role==='tank'){hp2=Math.round(hp*1.5);dmg2=Math.round(dmg*.6)}
  if(role==='support'){dmg2=Math.round(dmg*.5);gen={amount:20,every:8};cost=Math.max(50,Math.round(cost*.8/5)*5)}
  // Second native move (HAB 3 / ULT / HAB 2) becomes a periodic lane-wide special.
- const sm=[s.kit?.q,s.kit?.e,s.kit?.rmb].find(m=>m&&Number(m.dano)>0&&m.forma!=='dash');
+ const sm=[s.kit?.q,s.kit?.e,s.kit?.rmb].find(m=>m&&m.nombre&&Number(m.dano)>0&&m.forma!=='dash');
  const special=sm?{name:sm.nombre,type:sm.tipo,dmg:Math.round(clamp(sm.dano,1,60)*4*clamp(s.atk,.3,3)*(1+stage*.35)),
   every:Math.round(clamp((Number(sm.cd)||6)*1.6,7,16)),hoja:sm.hoja||null,vars:sm.variantes||null,fin:sm.hojaFin||null,cd:0}:null;
  return {id:s.id||s.nombre||'?',types:[...(s.tipos||['NORMAL'])],hp:hp2,hpMax:hp2,dmg:dmg2,every,range,cost,baseCost:cost,ranged,armor:clamp(s.def,.5,2),role,gen,lvl:1,
