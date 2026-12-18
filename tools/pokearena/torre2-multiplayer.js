@@ -272,18 +272,30 @@ globalThis.__torre2Fim=fimPartida;
 // resumes from the last message it saw. Only the connection setup (the same
 // short codes as before) passes through it; the match is the direct link.
 class Relay{
- constructor(topic,onMessage,onLink=()=>{}){this.topic=topic;this.onMessage=onMessage;this.onLink=onLink;this.es=null;this.seen=new Set()}
+ constructor(topic,onMessage,onLink=()=>{}){this.topic=topic;this.onMessage=onMessage;this.onLink=onLink;this.es=null;this.seen=new Set();this.t0=Date.now();this.closed=false;this.opened=false;this.retry=0;this.wake=()=>{if(!this.closed&&this.opened&&document.visibilityState!=='hidden')this.reconnect()}}
  base(){return String(globalThis.__torre2SignalUrl||SIGNAL_URL).replace(/\/+$/,'')}
+ // First connection: only new messages. Every reconnect (phone slept while the
+ // code went out on WhatsApp, 4G blip) asks the relay for what it missed, by
+ // age in seconds (not by clock: phones with a wrong clock still work).
+ url(){return this.base()+'/'+this.topic+'/sse'+(this.retry?'?since='+(Math.ceil((Date.now()-this.t0)/1000)+30)+'s':'')}
+ open(){
+  try{this.es?.close()}catch{}
+  const es=this.es=new EventSource(this.url());
+  es.onopen=()=>{this.onLink(true);this.retry++;this.mark()};
+  es.onerror=()=>{if(this.es!==es)return;this.onLink(false);try{es.close()}catch{}
+   if(!this.closed)this.timer=setTimeout(()=>{if(!this.closed)this.open()},Math.min(8000,1500*Math.max(1,this.retry)))};
+  es.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return}
+   if(d.event==='open'){this.onLink(true);this.mark();return}
+   if(d.event!=='message'||this.seen.has(d.id))return;this.seen.add(d.id);
+   const m=relayMessage(d.message);if(m)this.onMessage(m)};
+ }
+ reconnect(){clearTimeout(this.timer);this.open()}
  listen(){
   return new Promise((ok,fail)=>{
-   const es=this.es=new EventSource(this.base()+'/'+this.topic+'/sse');
-   let opened=false;const t=setTimeout(()=>{if(!opened){fail(Error('timeout'));this.close()}},10000);
-   es.onopen=()=>{this.onLink(true);if(!opened){opened=true;clearTimeout(t);ok()}};
-   es.onerror=()=>this.onLink(false);
-   es.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return}
-    if(d.event==='open'){this.onLink(true);if(!opened){opened=true;clearTimeout(t);ok()}return}
-    if(d.event!=='message'||this.seen.has(d.id))return;this.seen.add(d.id);
-    const m=relayMessage(d.message);if(m)this.onMessage(m)};
+   this.mark=()=>{if(!this.opened){this.opened=true;clearTimeout(t);ok()}};
+   const t=setTimeout(()=>{if(!this.opened){fail(Error('timeout'));this.close()}},10000);
+   document.addEventListener('visibilitychange',this.wake);addEventListener('online',this.wake);addEventListener('pageshow',this.wake);
+   this.open();
   });
  }
  async publish(topic,obj){
@@ -293,7 +305,7 @@ class Relay{
   }
   return false;
  }
- close(){try{this.es?.close()}catch{}this.es=null}
+ close(){this.closed=true;clearTimeout(this.timer);document.removeEventListener('visibilitychange',this.wake);removeEventListener('online',this.wake);removeEventListener('pageshow',this.wake);try{this.es?.close()}catch{}this.es=null}
 }
 const relayId=()=>Math.random().toString(36).slice(2,12).replace(/[^a-z0-9]/g,'a').padEnd(8,'x');
 const SERVER_DOWN='O servidor de salas não respondeu. Tente de novo ou use CÓDIGO LONGO.';
@@ -417,7 +429,7 @@ export class Torre2Multi extends Phaser.Scene{
    <div data-t2mp-room style="text-align:center;font-size:44px;letter-spacing:10px;color:#ffd23c;margin:8px 0">${code}</div>
    <p style="text-align:center">Esperando o amigo entrar...</p>
    <p data-t2mp-live style="text-align:center;font-size:11px;color:#7dff8a">● Sala aberta</p>
-   <p style="text-align:center;font-size:11px;color:#9fb6e6">Deixe esta tela aberta até o amigo entrar.</p><div class="row" data-r1></div>`);
+   <p style="text-align:center;font-size:11px;color:#9fb6e6">Se for mandar o código no WhatsApp, volte para esta tela: o amigo entra assim que você voltar.</p><div class="row" data-r1></div>`);
   const r1=box.querySelector('[data-r1]');
   const msg='Entra na minha sala no Pokémon Torre 2: MULTIPLAYER → ENTRAR NA SALA → '+code;
   if(navigator.share){const sh=document.createElement('button');sh.className='gold';sh.textContent='MANDAR NO WHATSAPP';sh.onclick=()=>navigator.share({text:msg}).catch(()=>{});r1.appendChild(sh)}
@@ -460,7 +472,8 @@ export class Torre2Multi extends Phaser.Scene{
    hello();const started=Date.now();
    this.knock=setInterval(()=>{if(this.hostFound||this.signal!==relay){clearInterval(this.knock);return}
     hello();if(Date.now()-started>8000)this.status('Esperando a sala '+code+'... confira o código com o seu amigo.')},3000);
-   this.waitTimer=setTimeout(()=>{clearInterval(this.knock);if(!this.hostFound)this.status('Sala '+code+' não encontrada. Confira o código e se o amigo está com a tela da sala aberta.')},60000);
+   const back=()=>{if(!this.hostFound&&this.signal===relay&&document.visibilityState!=='hidden')hello()};document.addEventListener('visibilitychange',back);addEventListener('online',back);
+   this.waitTimer=setTimeout(()=>{clearInterval(this.knock);if(!this.hostFound)this.status('Sala '+code+' não encontrada. Confira o código e se o amigo está com a tela da sala aberta.')},180000);
   };
   const r1=box.querySelector('[data-r1]');
   const ok=document.createElement('button');ok.className='gold';ok.textContent='ENTRAR';ok.setAttribute('data-t2mp-room-go','1');

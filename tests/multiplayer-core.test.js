@@ -81,7 +81,15 @@ test('quick room screens: create/enter by 4 letters, long code kept as fallback'
  const fs=await import('node:fs');
  const src=fs.readFileSync(new URL('../tools/pokearena/torre2-multiplayer.js',import.meta.url),'utf8');
  for(const part of ["'CRIAR SALA',()=>this.quickHost()","'ENTRAR NA SALA',()=>this.quickGuest()","'CÓDIGO LONGO (SEM SERVIDOR)',()=>this.manual()",
-  "new EventSource(this.base()+'/'+this.topic+'/sse')","method:'POST'","this.signal?.close();this.signal=null;",
-  "this.knock=setInterval(","},60000);","// The friend missed our offer (connection blip): send it again."])assert.ok(src.includes(part),part);
+  "new EventSource(this.url())","this.base()+'/'+this.topic+'/sse'","method:'POST'","this.signal?.close();this.signal=null;",
+  "this.knock=setInterval(","},180000);","// The friend missed our offer (connection blip): send it again."])assert.ok(src.includes(part),part);
  assert.ok(!src.includes('peerjs'),'no PeerJS server any more');
+});
+
+test('sala rápida: o relay reconecta pedindo o que perdeu e o convidado insiste por 3 min', async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const src=await readFile(new URL('../tools/pokearena/torre2-multiplayer.js',import.meta.url),'utf8');
+ assert.match(src,/'\?since='\+/,'reconexão sem since perde o hello do amigo quando o celular dorme');
+ assert.match(src,/visibilitychange/,'ao voltar para a tela o relay precisa reconectar');
+ assert.match(src,/\},180000\)/,'o convidado precisa tentar por 3 minutos, não 1');
 });
