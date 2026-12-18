@@ -81,8 +81,8 @@ test('quick room screens: create/enter by 4 letters, long code kept as fallback'
  const fs=await import('node:fs');
  const src=fs.readFileSync(new URL('../tools/pokearena/torre2-multiplayer.js',import.meta.url),'utf8');
  for(const part of ["'CRIAR SALA',()=>this.quickHost()","'ENTRAR NA SALA',()=>this.quickGuest()","'CÓDIGO LONGO (SEM SERVIDOR)',()=>this.manual()",
-  "new EventSource(this.base()+'/'+this.topic+'/sse')","method:'POST'","this.signal?.close();this.signal=null;",
-  "this.knock=setInterval(","},60000);","// The friend missed our offer (connection blip): send it again."])assert.ok(src.includes(part),part);
+  "new EventSource(this.url())","this.base()+'/'+this.topic+'/sse'","method:'POST'","this.signal?.close();this.signal=null;",
+  "this.knock=setInterval(","},180000);","// The friend missed our offer (connection blip): send it again."])assert.ok(src.includes(part),part);
  assert.ok(!src.includes('peerjs'),'no PeerJS server any more');
 });
 
