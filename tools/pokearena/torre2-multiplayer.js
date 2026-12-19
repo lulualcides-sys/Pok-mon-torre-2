@@ -300,11 +300,12 @@ class Relay{
  }
  async publish(topic,obj){
   for(let i=0;i<3;i++){
-   try{const r=await fetch(this.base()+'/'+topic,{method:'POST',body:JSON.stringify(obj)});if(r.ok)return true}catch{}
+   try{const r=await fetch(this.base()+'/'+topic,{method:'POST',body:JSON.stringify(obj)});this.pub=r.ok?'envio ok':'envio recusado (HTTP '+r.status+')';if(r.ok)return true}catch(e){this.pub='envio falhou ('+(e?.message||'rede')+')'}
    await new Promise(d=>setTimeout(d,800*(i+1)));
   }
   return false;
  }
+ diag(){return 'Servidor de salas: '+(this.es&&this.es.readyState===1?'conectado':'SEM conexão')+(this.pub?' · '+this.pub:'')}
  close(){this.closed=true;clearTimeout(this.timer);document.removeEventListener('visibilitychange',this.wake);removeEventListener('online',this.wake);removeEventListener('pageshow',this.wake);try{this.es?.close()}catch{}this.es=null}
 }
 const relayId=()=>Math.random().toString(36).slice(2,12).replace(/[^a-z0-9]/g,'a').padEnd(8,'x');
@@ -347,10 +348,12 @@ export class Torre2Multi extends Phaser.Scene{
     if(role==='guest')this.registry.set('salaPendiente',codigo);
     this.scene.start('sala',{});
    }});
+  this.diagTimer=setInterval(()=>{const el=this.root?.querySelector('[data-t2mp-diag]');if(el)el.textContent=this.signal?this.signal.diag():''},1000);
+  this.events.once('shutdown',()=>clearInterval(this.diagTimer));
   this.home();
  }
  panel(title,html){
-  this.root.innerHTML=`<div class="box"><h2>${title}</h2>${html}<div class="msg"></div></div>`;
+  this.root.innerHTML=`<div class="box"><h2>${title}</h2>${html}<div class="msg"></div><div data-t2mp-diag style="font-size:10px;color:#7f93bd;margin-top:6px"></div></div>`;
   return this.root.querySelector('.box');
  }
  status(text){const m=this.root?.querySelector('.msg');if(m)m.textContent=text||''}
