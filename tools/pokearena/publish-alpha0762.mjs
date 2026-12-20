@@ -139,6 +139,7 @@ const newModuleNames=[
  // Multiplayer by code (main menu): WebRTC link + emulated room server for
  // the base client's own 1v1 friendly match. Registered in main.js below.
  ['tools/pokearena/torre2-multiplayer-core.js','torre2/multiplayer-core.js'],
+ ['tools/pokearena/torre2-mqtt.js','torre2/mqtt.js'],
  ['tools/pokearena/torre2-multiplayer.js','torre2/multiplayer.js']
 ];
 const newModules=await Promise.all(newModuleNames.map(async([source,target])=>{
