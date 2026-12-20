@@ -81,15 +81,17 @@ test('quick room screens: create/enter by 4 letters, long code kept as fallback'
  const fs=await import('node:fs');
  const src=fs.readFileSync(new URL('../tools/pokearena/torre2-multiplayer.js',import.meta.url),'utf8');
  for(const part of ["'CRIAR SALA',()=>this.quickHost()","'ENTRAR NA SALA',()=>this.quickGuest()","'CÓDIGO LONGO (SEM SERVIDOR)',()=>this.manual()",
-  "new EventSource(this.url())","this.base()+'/'+this.topic+'/sse'","method:'POST'","this.signal?.close();this.signal=null;",
+  "new Mqtt([u]","this.signal?.close();this.signal=null;",
   "this.knock=setInterval(","},180000);","// The friend missed our offer (connection blip): send it again."])assert.ok(src.includes(part),part);
  assert.ok(!src.includes('peerjs'),'no PeerJS server any more');
 });
 
-test('sala rápida: o relay reconecta pedindo o que perdeu e o convidado insiste por 3 min', async()=>{
+test('sala rápida: MQTT em vários brokers (ntfy.sh bloqueia a origem do site com 403)',async()=>{
  const {readFile}=await import('node:fs/promises');
  const src=await readFile(new URL('../tools/pokearena/torre2-multiplayer.js',import.meta.url),'utf8');
- assert.match(src,/'\?since='\+/,'reconexão sem since perde o hello do amigo quando o celular dorme');
- assert.match(src,/visibilitychange/,'ao voltar para a tela o relay precisa reconectar');
- assert.match(src,/\},180000\)/,'o convidado precisa tentar por 3 minutos, não 1');
+ assert.ok(!/ntfy\.sh/.test(src.replace(/\/\/.*$/gm,'').replace(/SIGNAL_URL/g,'')),'não pode depender do ntfy.sh');
+ assert.match(src,/wss:\/\/broker\.emqx\.io:8084\/mqtt/);assert.match(src,/wss:\/\/broker\.hivemq\.com:8884\/mqtt/);
+ assert.match(src,/BROKERS\.?/);assert.match(src,/this\.urls\(\)\.map\(/,'conecta em todos os brokers ao mesmo tempo');
+ assert.match(src,/\},180000\)/,'o convidado precisa tentar por 3 minutos');
+ assert.match(src,/data-t2mp-diag/,'a tela da sala mostra o diagnóstico');
 });

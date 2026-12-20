@@ -73,6 +73,7 @@ test('every gameplay module physically overlaid into release triggers QA and pub
   'tools/pokearena/torre2-boss-entrance.js',
   'tools/pokearena/torre2-status-callouts.js',
   'tools/pokearena/torre2-multiplayer-core.js',
+  'tools/pokearena/torre2-mqtt.js',
   'tools/pokearena/torre2-multiplayer.js'
  ],'Any changed or added release overlay must be reviewed explicitly');
  const pull=workflow.slice(workflow.indexOf('  pull_request:'),workflow.indexOf('  push:'));

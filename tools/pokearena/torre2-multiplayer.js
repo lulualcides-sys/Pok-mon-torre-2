@@ -14,6 +14,7 @@
  */
 import {red,STUN} from '../red.js';
 
+import {Mqtt} from './mqtt.js';
 import {ROOM_CODE,PREFIX,CONTROL,encodeSignal,decodeSignal,createRoomServer,checkTeam,TEAM_SIZE,cleanIceServers,hasRelay,
  HISTORY_KEY,recordMatch,historySummary,profileFromSave,encodeProfile,decodeProfile,PROFILE_ROWS,
  ROOM_LEN,SIGNAL_URL,newRoomCode,parseRoomCode,roomTopic,guestTopic,relayMessage} from './multiplayer-core.js';
@@ -267,46 +268,41 @@ export const fimPartida={
 globalThis.__torre2Fim=fimPartida;
 
 // --- Quick room: 4-letter code via a free public message relay (ntfy.sh) ---
-// Plain HTTPS: POST to publish, Server-Sent Events to listen. EventSource
+// MQTT over WebSocket (see torre2-mqtt.js). Old note on ntfy: EventSource
 // reconnects by itself (phone pauses the page, mobile data switches) and
 // resumes from the last message it saw. Only the connection setup (the same
 // short codes as before) passes through it; the match is the direct link.
+// Public MQTT brokers over WebSocket (ntfy.sh blocks this site's origin with
+// HTTP 403, so it can't be used). Both phones talk to ALL brokers at once, so
+// they meet even if one of them is down for one of the two.
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 class Relay{
- constructor(topic,onMessage,onLink=()=>{}){this.topic=topic;this.onMessage=onMessage;this.onLink=onLink;this.es=null;this.seen=new Set();this.t0=Date.now();this.closed=false;this.opened=false;this.retry=0;this.wake=()=>{if(!this.closed&&this.opened&&document.visibilityState!=='hidden')this.reconnect()}}
- base(){return String(globalThis.__torre2SignalUrl||SIGNAL_URL).replace(/\/+$/,'')}
- // First connection: only new messages. Every reconnect (phone slept while the
- // code went out on WhatsApp, 4G blip) asks the relay for what it missed, by
- // age in seconds (not by clock: phones with a wrong clock still work).
- url(){return this.base()+'/'+this.topic+'/sse'+(this.retry?'?since='+(Math.ceil((Date.now()-this.t0)/1000)+30)+'s':'')}
- open(){
-  try{this.es?.close()}catch{}
-  const es=this.es=new EventSource(this.url());
-  es.onopen=()=>{this.onLink(true);this.retry++;this.mark()};
-  es.onerror=()=>{if(this.es!==es)return;this.onLink(false);try{es.close()}catch{}
-   if(!this.closed)this.timer=setTimeout(()=>{if(!this.closed)this.open()},Math.min(8000,1500*Math.max(1,this.retry)))};
-  es.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return}
-   if(d.event==='open'){this.onLink(true);this.mark();return}
-   if(d.event!=='message'||this.seen.has(d.id))return;this.seen.add(d.id);
-   const m=relayMessage(d.message);if(m)this.onMessage(m)};
- }
- reconnect(){clearTimeout(this.timer);this.open()}
+ constructor(topic,onMessage,onLink=()=>{}){this.topic=topic;this.onMessage=onMessage;this.onLink=onLink;this.clients=[];this.seen=new Map();this.closed=false;this.pub=''}
+ urls(){return globalThis.__torre2MqttUrls||BROKERS}
+ up(){return this.clients.filter(c=>c.ready).length}
  listen(){
   return new Promise((ok,fail)=>{
-   this.mark=()=>{if(!this.opened){this.opened=true;clearTimeout(t);ok()}};
-   const t=setTimeout(()=>{if(!this.opened){fail(Error('timeout'));this.close()}},10000);
-   document.addEventListener('visibilitychange',this.wake);addEventListener('online',this.wake);addEventListener('pageshow',this.wake);
-   this.open();
+   let done=false;const check=()=>{this.onLink(this.up()>0);if(!done&&this.up()>0){done=true;clearTimeout(t);ok()}};
+   const t=setTimeout(()=>{if(!done){done=true;fail(Error('timeout'));this.close()}},12000);
+   this.clients=this.urls().map(u=>{const c=new Mqtt([u],(tp,msg)=>{
+     if(tp!==this.topic)return;const m=relayMessage(msg);if(!m)return;
+     const key=m.t+m.from+(m.code||'').slice(-24),now=Date.now();if(now-(this.seen.get(key)||0)<1500)return;this.seen.set(key,now);this.onMessage(m)},check);
+    c.sub(this.topic);c.connect().catch(()=>{});return c});
+   this.wake=()=>{if(document.visibilityState!=='hidden')this.clients.forEach(c=>{if(!c.ready&&!c.closed){clearTimeout(c.retry);c.attempt(0)}})};
+   document.addEventListener('visibilitychange',this.wake);addEventListener('online',this.wake);
   });
  }
  async publish(topic,obj){
+  const body=JSON.stringify(obj);
   for(let i=0;i<3;i++){
-   try{const r=await fetch(this.base()+'/'+topic,{method:'POST',body:JSON.stringify(obj)});this.pub=r.ok?'envio ok':'envio recusado (HTTP '+r.status+')';if(r.ok)return true}catch(e){this.pub='envio falhou ('+(e?.message||'rede')+')'}
-   await new Promise(d=>setTimeout(d,800*(i+1)));
+   const n=this.clients.filter(c=>c.publish(topic,body)).length;
+   if(n){this.pub='envio ok ('+n+' servidor'+(n>1?'es':'')+')';return true}
+   this.pub='envio falhou (sem servidor)';await new Promise(d=>setTimeout(d,800*(i+1)));
   }
   return false;
  }
- diag(){return 'Servidor de salas: '+(this.es&&this.es.readyState===1?'conectado':'SEM conexão')+(this.pub?' · '+this.pub:'')}
- close(){this.closed=true;clearTimeout(this.timer);document.removeEventListener('visibilitychange',this.wake);removeEventListener('online',this.wake);removeEventListener('pageshow',this.wake);try{this.es?.close()}catch{}this.es=null}
+ diag(){return 'Servidores de salas: '+this.up()+'/'+this.clients.length+' conectados'+(this.pub?' · '+this.pub:'')+(this.up()?'':' · '+(this.clients.map(c=>c.last).filter(Boolean)[0]||''))}
+ close(){this.closed=true;document.removeEventListener('visibilitychange',this.wake);removeEventListener('online',this.wake);this.clients.forEach(c=>c.close());this.clients=[]}
 }
 const relayId=()=>Math.random().toString(36).slice(2,12).replace(/[^a-z0-9]/g,'a').padEnd(8,'x');
 const SERVER_DOWN='O servidor de salas não respondeu. Tente de novo ou use CÓDIGO LONGO.';
