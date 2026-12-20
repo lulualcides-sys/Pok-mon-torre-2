@@ -2537,7 +2537,7 @@ create(){
   });
   // The player's own FireRed character in a framed window.
   nativeRect(g,420,106,160,130,MENU_UI.contorno,8);
-  this.photoCard(422,108,156,126,{art:'px-forest',frame:tier,depth:3.6,dim:0,tint:tier,panY:.6});
+  nativeRect(g,422,108,156,126,0x1d3c7a,7);
   g.fillStyle(0xffffff,.06).fillCircle(500,160,48);
   g.fillStyle(0x000000,.3).fillEllipse(500,222,70,12);
   // Favorite Pokémon beside the trainer, like a gym leader with his ace.
@@ -3845,10 +3845,9 @@ create(){
     continue;
    }
    const info=this.memberInfo(member);
-   this.photoCard(x,y,CW,CH,{types:info.types,active,side:.7,pan:.5,panY:.6});
-   g.fillStyle(0x000000,.32).fillEllipse(x+46,y+CH-37,50,7);
-   if(!this.pokemonIdleSprite(member,x+46,y+CH-36,54,6,null,true))
-    this.drawPortrait(member,x+46,y+CH/2-6,54,6);
+   nativeMarco(g,x,y,CW,CH,'panel',active?{borde:MENU_UI.oro}:{});
+   if(active)nativeAro(g,x-2,y-2,CW+4,CH+4,MENU_UI.oro,8,.9);
+   this.animatedFrame(g,member,x+8,y+10,64,info.types);
    // Slot number medal.
    nativeRect(g,x+4,y+6,18,14,active?MENU_UI.oro:MENU_UI.panelBorde,4);
    this.uiLabel(x+13,y+13,String(i+1),8,active?MENU_UI.textoOscuro:'#ffffff',[.5,.5],7);
@@ -5008,16 +5007,10 @@ create(){
    const dex=String(row.index+1).padStart(4,'0'),key='torre2-portrait-'+dex;
    const g=this.add.graphics().setDepth(3);
    const tone=row.shinyCaught?MENU_UI.oro:row.caught?0x50cc84:row.seen?MENU_UI.panelLuz:MENU_UI.apagadoBorde;
-   if(row.seen){
-    // Seen species: habitat illustration of their type behind the card.
-    this.photoCard(x,y,CW,CH,{types:kantoTypes(row.id),depth:3,frame:tone,side:.8,dim:row.caught?0:.35});
-    nativeRect(g,x+4,y+4,30,30,0x081232,4,.45);g.setDepth(3.5);
-   }else{
-    nativeRect(g,x,y,CW,CH,MENU_UI.contorno,6);
-    nativeRect(g,x+1,y+1,CW-2,CH-2,tone,5);
-    nativeRect(g,x+2,y+2,CW-4,CH-4,0x0a1638,4);
-    nativeRect(g,x+4,y+4,30,30,0x081232,4);
-   }
+   nativeRect(g,x,y,CW,CH,MENU_UI.contorno,6);
+   nativeRect(g,x+1,y+1,CW-2,CH-2,tone,5);
+   nativeRect(g,x+2,y+2,CW-4,CH-4,row.seen?0x0f2352:0x0a1638,4);
+   nativeRect(g,x+4,y+4,30,30,row.seen?0x1d3c7a:0x081232,4);
    requestCardPortrait(this,key,'assets/pmd/'+dex+'/portrait.png',()=>{
     if(!g.active)return;
     const img=this.add.image(x+19,y+19,key).setDisplaySize(28,28).setDepth(4);
