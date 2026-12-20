@@ -3675,7 +3675,7 @@ create(){
   // Dark text on the light speech bubble: no outline (it smudged the letters).
   textoMenu(this,98,64,'Bem-vindo!',{tam:9,color:MENU_UI.textoOscuro,borde:0,literal:true}).setOrigin(.5).setDepth(4);
   textoMenu(this,98,79,'Em que posso ajudar?',{tam:7,color:'#36507a',borde:0,literal:true}).setOrigin(.5).setDepth(4);
-  this.photoCard(16,100,164,128,{art:'story-town',frame:MENU_UI.panelBorde,depth:2,dim:.1,tint:0x478dbb,panY:.3});
+  this.photoCard(16,100,164,128,{art:'px-town-inn',frame:MENU_UI.panelBorde,depth:2,dim:0,tint:0x478dbb,panY:.5});
   this.npcSprite('clerk',98,214,3.2,5);
   const counter=this.add.graphics().setDepth(6);
   nativeRect(counter,16,196,164,30,0x1f3f7a,5);nativeRect(counter,16,196,164,8,0x6c9fe8,4);

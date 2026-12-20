@@ -51,7 +51,8 @@
   "px-cave-door.png": "18b0c44accb20ba20566521c2a595cf39f5103775c3a47611892bac828bdca20",
   "px-cave.png": "fa4c52a06a9b2df006570eb37597adcd306e52973ae9ca391568f2109e67ed11",
   "px-dawn.png": "e7327dd2befb3e64c692fd0d8bd33c958d6329eee0e7b137a8491001ccd10034",
-  "px-sky.png": "8a149e37cf061c9a52d0b8e8e3de14dbbc99cc07c0d4a15f7b09e8eeb36940cb"
+  "px-sky.png": "8a149e37cf061c9a52d0b8e8e3de14dbbc99cc07c0d4a15f7b09e8eeb36940cb",
+  "px-town-inn.png": "17cd0b9148ddff7e4c456d60cf468804648c6ce735571a8fb455c473edea6c71"
  },
  "derived": {
   "icon-center.png": {
@@ -268,5 +269,12 @@
    "px-sky.png"
   ],
   "note": "Ampliado com vizinho mais próximo (inteiro) para manter o pixel art nítido."
+ },
+ "pixelArtCC0Town": {
+  "source": "OpenGameArt 'RPG Town Pixel Art Assets' (Luis Zuno / ansimuz), https://opengameart.org/content/rpg-town-pixel-art-assets",
+  "license": "CC0 1.0",
+  "files": [
+   "px-town-inn.png"
+  ]
  }
 }
