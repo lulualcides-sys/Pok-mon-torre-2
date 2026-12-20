@@ -7,8 +7,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {patchFriendlyRoomTeams} from './torre2-sala-teams-patch.mjs';
-import {patchOnlineResult} from './torre2-online-result-patch.mjs';
+import {patchFriendlyRoomTeams} from './multiplayer/torre2-sala-teams-patch.mjs';
+import {patchOnlineResult} from './multiplayer/torre2-online-result-patch.mjs';
 import {pwaManifest,serviceWorker,PWA_HOOK} from './torre2-pwa.mjs';
 import {removeNewsTitleOption,removeUpdatesTitleButton,removeMessagesTitleButton} from './torre2-title-pokedex-fast.mjs';
 import {patchFireTrailMarks} from './torre2-fire-trail-patch.mjs';
@@ -138,9 +138,9 @@ const newModuleNames=[
  ['tools/pokearena/torre2-status-callouts.js','torre2/status-callouts.js'],
  // Multiplayer by code (main menu): WebRTC link + emulated room server for
  // the base client's own 1v1 friendly match. Registered in main.js below.
- ['tools/pokearena/torre2-multiplayer-core.js','torre2/multiplayer-core.js'],
- ['tools/pokearena/torre2-mqtt.js','torre2/mqtt.js'],
- ['tools/pokearena/torre2-multiplayer.js','torre2/multiplayer.js']
+ ['tools/pokearena/multiplayer/torre2-multiplayer-core.js','torre2/multiplayer-core.js'],
+ ['tools/pokearena/multiplayer/torre2-mqtt.js','torre2/mqtt.js'],
+ ['tools/pokearena/multiplayer/torre2-multiplayer.js','torre2/multiplayer.js']
 ];
 const newModules=await Promise.all(newModuleNames.map(async([source,target])=>{
  const content=await read(source);
@@ -150,7 +150,7 @@ const newModules=await Promise.all(newModuleNames.map(async([source,target])=>{
 }));
 // Multiplayer 4G/5G relay (optional): repository secret TORRE2_TURN, validated.
 {
- const {turnConfig}=await import('./torre2-multiplayer-core.js');
+ const {turnConfig}=await import('./multiplayer/torre2-multiplayer-core.js');
  const turn=turnConfig(process.env.TORRE2_TURN);
  newModules.push({target:'torre2/turn.js',content:
   '// Generated at publish time from the TORRE2_TURN secret (empty = direct links only).\n'+

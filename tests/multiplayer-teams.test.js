@@ -14,7 +14,7 @@ const ROOM='class Sala{create(){const abierto=id=>porId(id)&&desbloqueado(id)?id
  'empezarCombate(m){run(()=>this.scene.start("combate",{p1:m.p1,nombres:red.lado===0?[yo,otro]:[otro,yo]}))}async compartir(){}}';
 
 test('room patch adds every hook once and keeps the native code',async()=>{
- const {patchFriendlyRoomTeams}=await import('../tools/pokearena/torre2-sala-teams-patch.mjs');
+ const {patchFriendlyRoomTeams}=await import('../tools/pokearena/multiplayer/torre2-sala-teams-patch.mjs');
  const out=patchFriendlyRoomTeams(ROOM);
  for(const hook of ['vista','pintar','hola','alHola','empezar','combate'])
   assert.equal(out.split('globalThis.__torre2Sala?.'+hook+'?.(').length,2,hook);
@@ -29,7 +29,7 @@ test('room patch adds every hook once and keeps the native code',async()=>{
 });
 
 test('room patch is a no-op without the Torre 2 hook object',async()=>{
- const {patchFriendlyRoomTeams}=await import('../tools/pokearena/torre2-sala-teams-patch.mjs');
+ const {patchFriendlyRoomTeams}=await import('../tools/pokearena/multiplayer/torre2-sala-teams-patch.mjs');
  const out=patchFriendlyRoomTeams(ROOM);
  const sent=[];let started=null;
  const red={lado:0,enviar:m=>sent.push(m)};
@@ -43,7 +43,7 @@ test('room patch is a no-op without the Torre 2 hook object',async()=>{
 });
 
 test('3x3 team: exactly three different known Pokémon',async()=>{
- const {checkTeam,TEAM_SIZE}=await import('../tools/pokearena/torre2-multiplayer-core.js');
+ const {checkTeam,TEAM_SIZE}=await import('../tools/pokearena/multiplayer/torre2-multiplayer-core.js');
  assert.equal(TEAM_SIZE,3);
  const known=id=>['a','b','c','d'].includes(id);
  assert.deepEqual(checkTeam(['a','b','c'],known),{ok:true,team:['a','b','c']});
@@ -59,11 +59,11 @@ test('publisher installs the room hooks in the published copy only',()=>{
  assert.match(pub,/fs\.writeFile\(path\.join\(dest,'escenas\/sala\.js'\),salaPatched\)/);
  assert.ok(!/writeFile\(path\.join\(original/.test(pub),'original tree must stay untouched');
  const wf=fs.readFileSync(path.join(__dirname,'../.github/workflows/torre2-alpha0762-publish.yml'),'utf8');
- assert.equal(wf.split("'tools/pokearena/torre2-sala-teams-patch.mjs'").length,3);
+ assert.equal(wf.split("'tools/pokearena/multiplayer/torre2-sala-teams-patch.mjs'").length,3);
 });
 
 test('4G/5G relay config: only valid TURN/STUN entries or an https URL',async()=>{
- const {turnConfig,cleanIceServers,hasRelay}=await import('../tools/pokearena/torre2-multiplayer-core.js');
+ const {turnConfig,cleanIceServers,hasRelay}=await import('../tools/pokearena/multiplayer/torre2-multiplayer-core.js');
  assert.deepEqual(turnConfig(''),{servers:[],url:null});
  assert.deepEqual(turnConfig(undefined),{servers:[],url:null});
  const ok=turnConfig(JSON.stringify([{urls:['turn:relay.example.com:3478','turns:relay.example.com:443?transport=tcp'],username:'u',credential:'p'}]));
@@ -81,7 +81,7 @@ test('4G/5G relay config: only valid TURN/STUN entries or an https URL',async()=
 });
 
 test('match history: newest first, capped, summary per friend',async()=>{
- const {recordMatch,historySummary,HISTORY_MAX}=await import('../tools/pokearena/torre2-multiplayer-core.js');
+ const {recordMatch,historySummary,HISTORY_MAX}=await import('../tools/pokearena/multiplayer/torre2-multiplayer-core.js');
  let h=[];
  h=recordMatch(h,{rival:'Ana',won:true,fmt:'3x3',score:'3-1',mine:['a','b','c'],theirs:['d','e','f'],at:1});
  h=recordMatch(h,{rival:'Ana',won:false,fmt:'1x1',score:'0-2',mine:['a'],theirs:['d'],at:2});
@@ -93,7 +93,7 @@ test('match history: newest first, capped, summary per friend',async()=>{
 });
 
 test('compare code: round trip, unicode name, tampered values clamped',async()=>{
- const {profileFromSave,encodeProfile,decodeProfile}=await import('../tools/pokearena/torre2-multiplayer-core.js');
+ const {profileFromSave,encodeProfile,decodeProfile}=await import('../tools/pokearena/multiplayer/torre2-multiplayer-core.js');
  const save={badges:['boulder','cascade'],dexCaught:['a','b','b'],dexSeen:['a','b','c'],dexShinyCaught:['a'],champion:true,wins:40,losses:3};
  const p=profileFromSave(save,[{won:true},{won:false},{won:true}],'Alcídes');
  assert.deepEqual(p,{n:'Alcídes',b:2,c:2,v:3,sh:1,ch:1,w:40,l:3,mw:2,ml:1});
@@ -105,7 +105,7 @@ test('compare code: round trip, unicode name, tampered values clamped',async()=>
 });
 
 test('online result patch: score and end hooks only inside resultadoOnline',async()=>{
- const {patchOnlineResult}=await import('../tools/pokearena/torre2-online-result-patch.mjs');
+ const {patchOnlineResult}=await import('../tools/pokearena/multiplayer/torre2-online-result-patch.mjs');
  const score='texto(this,ANCHO/2,128,`${l.nombre} ${this.victorias[ganador]}-${this.victorias[1-ganador]}`,{tam:8})';
  const src='otra(){'+score+'}resultadoOnline(ganador){const l=1;'+score+';alTeclado(this,"keydown-R",()=>this.pedirRevancha())}resultadoRanked(g){}';
  const out=patchOnlineResult(src);

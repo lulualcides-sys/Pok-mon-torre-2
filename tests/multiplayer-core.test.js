@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encodeSignal,decodeSignal,createRoomServer,ROOM_CODE} from '../tools/pokearena/torre2-multiplayer-core.js';
+import {encodeSignal,decodeSignal,createRoomServer,ROOM_CODE} from '../tools/pokearena/multiplayer/torre2-multiplayer-core.js';
 
 // Real Chromium data-channel offer/answer (mDNS host candidate).
 const OFFER='v=0\r\no=- 5871762795932698882 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\n'+
@@ -62,7 +62,7 @@ test('emulated room server: create, join, relay, ping and leave like the base se
 });
 
 test('quick room: 4 letters without look-alikes, typed in any case',async()=>{
- const {newRoomCode,parseRoomCode,roomTopic,guestTopic,relayMessage,ROOM_LETTERS,SIGNAL_URL}=await import('../tools/pokearena/torre2-multiplayer-core.js');
+ const {newRoomCode,parseRoomCode,roomTopic,guestTopic,relayMessage,ROOM_LETTERS,SIGNAL_URL}=await import('../tools/pokearena/multiplayer/torre2-multiplayer-core.js');
  assert.ok(!/[IOZ01]/.test(ROOM_LETTERS));
  let r=0;const code=newRoomCode(()=>(r=(r+.37)%1));
  assert.match(code,/^[A-HJ-NP-Y]{4}$/);
@@ -79,7 +79,7 @@ test('quick room: 4 letters without look-alikes, typed in any case',async()=>{
 });
 test('quick room screens: create/enter by 4 letters, long code kept as fallback',async()=>{
  const fs=await import('node:fs');
- const src=fs.readFileSync(new URL('../tools/pokearena/torre2-multiplayer.js',import.meta.url),'utf8');
+ const src=fs.readFileSync(new URL('../tools/pokearena/multiplayer/torre2-multiplayer.js',import.meta.url),'utf8');
  for(const part of ["'CRIAR SALA',()=>this.quickHost()","'ENTRAR NA SALA',()=>this.quickGuest()","'CÓDIGO LONGO (SEM SERVIDOR)',()=>this.manual()",
   "new Mqtt([u]","this.signal?.close();this.signal=null;",
   "this.knock=setInterval(","},180000);","// The friend missed our offer (connection blip): send it again."])assert.ok(src.includes(part),part);
@@ -88,7 +88,7 @@ test('quick room screens: create/enter by 4 letters, long code kept as fallback'
 
 test('sala rápida: MQTT em vários brokers (ntfy.sh bloqueia a origem do site com 403)',async()=>{
  const {readFile}=await import('node:fs/promises');
- const src=await readFile(new URL('../tools/pokearena/torre2-multiplayer.js',import.meta.url),'utf8');
+ const src=await readFile(new URL('../tools/pokearena/multiplayer/torre2-multiplayer.js',import.meta.url),'utf8');
  assert.ok(!/ntfy\.sh/.test(src.replace(/\/\/.*$/gm,'').replace(/SIGNAL_URL/g,'')),'não pode depender do ntfy.sh');
  assert.match(src,/wss:\/\/broker\.emqx\.io:8084\/mqtt/);assert.match(src,/wss:\/\/broker\.hivemq\.com:8884\/mqtt/);
  assert.match(src,/BROKERS\.?/);assert.match(src,/this\.urls\(\)\.map\(/,'conecta em todos os brokers ao mesmo tempo');
