@@ -738,6 +738,7 @@ html=html.replace('</body>',perfHook+'</body>');
   .replace(/<meta name="twitter:card" content="summary_large_image">/,'<meta name="twitter:card" content="summary">')
   .replace(/<meta property="og:image:width" content="1200">\s*<meta property="og:image:height" content="630">/,'<meta property="og:image:width" content="192"><meta property="og:image:height" content="192">');
  html=html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\s*/g,''); // upstream structured data
+ html=html.replace(/https?:\/\/(?:www\.)?pokearena2d\.com\/portada\.jpg/g,SITE+'iconos/icono-192.png');
  must(!html.includes('pokearena2d.com/portada.jpg'),'upstream share image still present');
 }
 // Install as an app (owner list item 25): Torre 2 manifest, service worker
