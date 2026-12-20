@@ -474,12 +474,18 @@ create(){
   const paintDots=()=>{dots.clear();for(let i=0;i<dialogue.length;i++)
    nativeRect(dots,40+i*14,334,9,9,i<=index?MENU_UI.oro:MENU_UI.apagado,3);};
   paintDots();
-  this.button(548,328,120,26,'CONTINUAR ▶',()=>{
+  // Enter / Space / → also turn the page (keyboard players, 2026-12-20).
+  const keys=this.input?.keyboard;let keyOn=false;
+  const advance=()=>{
    index++;
    if(index<dialogue.length){message.setText(dialogue[index]);paintDots();return;}
+   if(keyOn){keys.off('keydown-ENTER',advance);keys.off('keydown-SPACE',advance);keys.off('keydown-RIGHT',advance);keyOn=false}
    this.children.removeAll(true);
    this.introNameScreen();
-  },true,10).setData('torre2-oak-continue',true);
+  };
+  if(keys){keys.on('keydown-ENTER',advance);keys.on('keydown-SPACE',advance);keys.on('keydown-RIGHT',advance);keyOn=true;
+   this.events.once('shutdown',()=>{if(keyOn){keys.off('keydown-ENTER',advance);keys.off('keydown-SPACE',advance);keys.off('keydown-RIGHT',advance);keyOn=false}});}
+  this.button(548,328,120,26,'CONTINUAR ▶',advance,true,10).setData('torre2-oak-continue',true);
  }
  // New journey, step 2: the trainer's name. Required: it cannot continue
  // with an empty name (owner 2026-11-24).
