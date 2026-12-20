@@ -93,7 +93,8 @@ test('MAIS: back returns to MAIS, CAPTURA on the bar, Lendários with the Master
 });
 test('new journey: Oak, required name, look (only here), then the starter',()=>{
  const scene=read('torre2-campaign-scene.js');
- assert.match(scene,/this\.introNameScreen\(\);\n  \},true,10\)\.setData\('torre2-oak-continue',true\)/);
+ assert.match(scene,/this\.introNameScreen\(\);\n  \};[\s\S]*?'CONTINUAR ▶',advance,true,10\)\.setData\('torre2-oak-continue',true\)/);
+ assert.match(scene,/keydown-ENTER',advance/);
  assert.match(scene,/if\(!name\)\{error\.setVisible\(true\)/);
  assert.match(scene,/this\.lookScreen\(null,null,\{intro:true\}\)/);
  assert.match(scene,/this\.__torre2OakIntroSeen=true;this\.children\.removeAll\(true\);this\.starterSelection\(\)/);

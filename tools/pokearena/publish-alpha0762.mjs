@@ -722,6 +722,25 @@ html=html.replace('</body>',perfHook+'</body>');
  const pulse='<style>@keyframes t2pulse{0%,100%{opacity:.35}50%{opacity:1}}#portada .cargando{animation:t2pulse 1.2s ease-in-out infinite}@media(prefers-reduced-motion:reduce){#portada .cargando{animation:none}}</style>';
  html=html.replace(portada,'$1\n'+pulse+loading+'\n'+noscript+'\n$3');
 }
+// Share metadata (2026-12-20): links must describe Torre 2, not the upstream
+// Poké Arena 2D site (title/description/canonical/og/twitter).
+{
+ const SITE='https://lulualcides-sys.github.io/Pok-mon-torre-2/arena2d/';
+ const T2_TITLE='Pokémon Torre 2 — campanha de Kanto';
+ const T2_DESC='Pokémon Torre 2: campanha de Kanto com batalhas 2D em tempo real, pixel art, ginásios e multiplayer. Grátis no navegador.';
+ html=html.replace(/<meta name="description" content="[^"]*">/,'<meta name="description" content="'+T2_DESC+'">')
+  .replace(/<link rel="canonical" href="[^"]*">/,'<link rel="canonical" href="'+SITE+'">')
+  .replace(/(<meta property="og:site_name" content=")[^"]*(">)/,'$1Pokémon Torre 2$2')
+  .replace(/(<meta property="og:title" content=")[^"]*(">)/,'$1'+T2_TITLE+'$2')
+  .replace(/(<meta property="og:description" content=")[^"]*(">)/,'$1'+T2_DESC+'$2')
+  .replace(/(<meta property="og:url" content=")[^"]*(">)/,'$1'+SITE+'$2')
+  .replace(/(<meta property="(?:og|twitter):image" content=")[^"]*(">)/g,'$1'+SITE+'iconos/icono-192.png$2')
+  .replace(/<meta name="twitter:card" content="summary_large_image">/,'<meta name="twitter:card" content="summary">')
+  .replace(/<meta property="og:image:width" content="1200">\s*<meta property="og:image:height" content="630">/,'<meta property="og:image:width" content="192"><meta property="og:image:height" content="192">');
+ html=html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\s*/g,''); // upstream structured data
+ html=html.replace(/https?:\/\/(?:www\.)?pokearena2d\.com\/portada\.jpg/g,SITE+'iconos/icono-192.png');
+ must(!html.includes('pokearena2d.com/portada.jpg'),'upstream share image still present');
+}
 // Install as an app (owner list item 25): Torre 2 manifest, service worker
 // for this release and the install-prompt hook.
 must(html.split('</head>').length===2,'native index head changed');
