@@ -140,15 +140,6 @@ export function consumeCampaignResetLink(storage=localStorage,url=window.locatio
  historyApi.replaceState(null,'',url.pathname+(suffix?'?'+suffix:'')+url.hash);
  return true;
 }
-// Type → owner illustration (campaign-art) shown behind Pokémon cards.
-const TYPE_ART={FIRE:'px-desert',WATER:'px-beach',ICE:'px-sky',ELECTRIC:'px-sky',GRASS:'px-forest',
- BUG:'px-forest',POISON:'px-cave',PSYCHIC:'px-dawn',GHOST:'px-cave',ROCK:'px-cave-door',GROUND:'px-cave-door',
- FIGHTING:'px-cave-door',NORMAL:'px-dawn',FLYING:'px-sky',DRAGON:'px-dawn',STEEL:'px-cave',DARK:'px-cave',FAIRY:'px-dawn'};
-const CITY_ART=['viridian','pewter','cerulean','vermilion','celadon','fuchsia','saffron','cinnabar','indigo'];
-// Illustration behind a mission card: story arcs get a scene, others the city.
-const questArt=q=>q.arc?['story-town','story-hideout','story-silph','story-tower'][(q.chapter-1)%4]:
- 'city-'+CITY_ART[Math.max(0,Math.min(CITY_ART.length-1,Number(q.stage)||0))];
-const ACH_ART=['city-pewter','city-cerulean','city-vermilion','city-celadon','city-fuchsia','city-saffron','city-cinnabar','city-indigo','lair-ember','lair-seafoam','lair-powerplant','lair-cave'];
 class Campanha extends Phaser.Scene{
  constructor(){super('campanha')}
  init(input){
@@ -830,32 +821,6 @@ create(){
   },ready,11);
   this.button(130,330,220,30,'◀ VOLTAR AO MAPA',()=>this.scene.restart());
  }
- // ---- Photo cards -------------------------------------------------------
- // Card with the owner's illustration behind it (campaign-art), a type-colour
- // wash and a dark floor-fade so text always stays readable. `art` may be a
- // campaign-art name or derived from the Pokémon types.
- photoCard(x,y,w,h,o={}){
-  const art=o.art||TYPE_ART[(o.types||[])[0]]||'route-card',D=o.depth??1,col=TIPOS[(o.types||[])[0]]??o.tint??0x5f86bd,ring=o.frame??col;
-  const mg=this.make.graphics({add:false});mg.fillStyle(0xffffff,1);
-  mg.fillRoundedRect(x+1,y+1,w-2,h-2,5);
-  const mask=mg.createGeometryMask();
-  const slot={add:obj=>{obj.setDepth?.(D+.1);obj.setMask?.(mask)}};
-  ownerArt(this,slot,art,x+1,y+1,w-2,h-2,null,o.pan??.5,o.panY??.5);
-  const g=this.add.graphics().setDepth(D+.2);g.setMask(mask);
-  const navy=0x061433;
-  try{
-   g.fillGradientStyle(col,col,navy,navy,.28,.28,.9,.9).fillRect(x,y,w,h);
-   if(o.side)g.fillGradientStyle(navy,navy,navy,navy,.05,o.side,.05,o.side).fillRect(x+Math.round(w*.3),y,Math.round(w*.7),h);
-  }catch{g.fillStyle(navy,.6).fillRect(x,y,w,h)}
-  if(o.dim)g.fillStyle(navy,o.dim).fillRect(x,y,w,h);
-  const f=this.add.graphics().setDepth(D+.3);
-  nativeAro(f,x,y,w,h,MENU_UI.contorno,6,1);
-  nativeAro(f,x+1,y+1,w-2,h-2,o.active?MENU_UI.oro:ring,6,o.active?1:.85);
-  if(o.active)nativeAro(f,x-2,y-2,w+4,h+4,MENU_UI.oro,8,.9);
-  f.fillStyle(0xffffff,.22).fillRect(x+6,y+2,w-12,1);
-  return {g,f};
- }
-
  card(x,y,w,h,accent=0x4b789b){
   // Native marco "panel" card (base client look). The returned rectangle is
   // an invisible anchor so callers keep their approved geometry/handlers.
@@ -1701,7 +1666,8 @@ create(){
   shown.slice(page*per,page*per+per).forEach(({q,st},i)=>{
    const x=14+(i%2)*308,y=58+Math.floor(i/2)*86,w=302,h=82;
    const col=q.rare&&st!=='done'?0xffd23f:{ready:0x50cc84,active:0x4e92bc,available:MENU_UI.oro,done:0x5d6b80}[st];
-   this.photoCard(x,y,w,h,{art:questArt(q),frame:col,depth:2,side:.85,dim:st==='done'?.55:.2,tint:col});
+   nativeRect(g,x,y,w,h,col,7);nativeRect(g,x+2,y+2,w-4,h-4,st==='done'?0x111a33:q.rare?0x3a2a5e:0x1b2a5e,6);
+   if(q.rare)g.fillStyle(0xffd23f,.12).fillRect(x+3,y+3,w-6,h-6);
    this.npcSprite(spriteIdForTrainer(q.sprite),x+26,y+68,1.9,5);
    this.uiLabel(x+52,y+13,q.npc,9,MENU_UI.amarillo,[0,.5],5);
    const tag=this.uiLabel(x+w-8,y+13,q.rare?'★ MISSÃO RARA':q.arc?'HISTÓRIA · cap. '+q.chapter+'/4':CITY_NAMES[q.stage],q.rare?7:6,q.rare?'#ffd23f':q.arc?'#e8c8ff':MENU_UI.suave,[1,.5],5);
@@ -2190,7 +2156,7 @@ create(){
    this.missionsScreen(next);this.campaignNotice('Recompensa: '+rewardLabel(r)+' · +'+(id==='bonus'?POINTS_BONUS:POINTS_PER_MISSION)+' pontos','#9ff0bf')};
   d.missions.forEach((m,i)=>{
    const y=66+i*58,p=missionProgress(cur,m,typesOf),done=p>=m.goal,claimed=(d.claimed||[]).includes(m.id);
-   this.photoCard(18,y,604,52,{art:['route-card','city-viridian','journey-bg'][i%3],frame:claimed?0x50cc84:done?MENU_UI.oro:MENU_UI.panelBorde,depth:2,side:.6,dim:claimed?.35:.15,tint:0x4a8ad8,panY:i%2?.3:.6});
+   nativeRect(g,18,y,604,52,done?MENU_UI.oro:MENU_UI.panelBorde,7);nativeRect(g,20,y+2,600,48,claimed?0x183a2e:done?0x2a3f78:0x0a1a46,6);
    g.fillStyle(MENU_UI.contorno,1).fillCircle(44,y+26,15);g.fillStyle(done?MENU_UI.oroBorde:0x3a4a6a,1).fillCircle(44,y+26,13);
    this.uiLabel(44,y+26,claimed?'★':String(i+1),10,done?MENU_UI.textoOscuro:'#c8d6f0',[.5,.5],5);
    estrechar(this.uiLabel(70,y+16,m.text,10,done?MENU_UI.amarillo:'#ffffff'),360);
@@ -2203,7 +2169,7 @@ create(){
    else if(claimed)this.uiLabel(470,y+36,'Resgatado',8,'#9ff0bf',[.5,.5]);
   });
   const all=d.missions.every(m=>missionProgress(cur,m,typesOf)>=m.goal);
-  this.photoCard(18,242,604,58,{art:'lair-navel-peak',frame:MENU_UI.oroBorde,depth:2,side:.55,dim:.2,tint:0xb078ff,panY:.5});
+  nativeRect(g,18,242,604,58,MENU_UI.oroBorde,8);nativeRect(g,20,244,600,54,0x2a1d52,7);
   originalBallSprite(this,46,271,'ultraball',24,5);
   this.uiLabel(70,262,'Bônus: complete as 3 missões',10,MENU_UI.amarillo);
   this.uiLabel(70,280,rewardLabel(DAILY_BONUS),8,'#e8c8ff');
@@ -2513,12 +2479,11 @@ create(){
   const legacy=this.legacySync(state),title=titleById(legacy.activeTitle);
   // Card colour: the active permanent title's rarity, else badge progress.
   const tier=title?this.rarityColor(title.rarity):got>=8?MENU_UI.oro:got>=4?0xc0c8d8:got>=1?0xcd8a4a:0x5f86bd;
-  const g0=this.add.graphics().setDepth(2);
-  nativeRect(g0,36,44,568,250,MENU_UI.contorno,12);
-  nativeRect(g0,38,46,564,246,tier,11);
-  nativeRect(g0,46,54,548,230,0x0a1a46,9);
-  const g=this.add.graphics().setDepth(3.5);
-  g.fillStyle(0x061433,.45).fillRect(50,58,540,38);
+  const g=this.add.graphics().setDepth(2);
+  nativeRect(g,36,44,568,250,MENU_UI.contorno,12);
+  nativeRect(g,38,46,564,246,tier,11);
+  nativeRect(g,46,54,548,230,0x0f2352,9);
+  g.fillStyle(0xffffff,.05).fillRect(50,58,540,40);
   this.uiLabel(64,76,'CARTÃO DE TREINADOR',11,MENU_UI.amarillo);
   this.uiLabel(580,76,'ID Nº '+String(h).padStart(5,'0'),9,MENU_UI.suave,[1,.5]);
   g.fillStyle(MENU_UI.panelBorde,1).fillRect(56,96,528,1);
@@ -2536,8 +2501,7 @@ create(){
    estrechar(this.uiLabel(390,y+1,v,9,i===0||(i===1&&title)?MENU_UI.amarillo:'#ffffff',[1,.5]),220);
   });
   // The player's own FireRed character in a framed window.
-  nativeRect(g,420,106,160,130,MENU_UI.contorno,8);
-  nativeRect(g,422,108,156,126,0x1d3c7a,7);
+  nativeRect(g,420,106,160,130,MENU_UI.contorno,8);nativeRect(g,422,108,156,126,0x1d3c7a,7);
   g.fillStyle(0xffffff,.06).fillCircle(500,160,48);
   g.fillStyle(0x000000,.3).fillEllipse(500,222,70,12);
   // Favorite Pokémon beside the trainer, like a gym leader with his ace.
@@ -2728,7 +2692,8 @@ create(){
   const g=this.add.graphics().setDepth(3);
   list.slice(page*PER,page*PER+PER).forEach((a,i)=>{
    const x=16+(i%4)*154,y=64+Math.floor(i/4)*60;
-   this.photoCard(x,y,150,56,{art:ACH_ART[(page*PER+i)%ACH_ART.length],frame:a.done?MENU_UI.oro:MENU_UI.apagadoBorde,depth:2,side:.8,dim:a.done?.12:.62,tint:a.done?MENU_UI.oro:0x26324a,panY:.45});
+   nativeRect(g,x,y,150,56,a.done?MENU_UI.oro:MENU_UI.apagadoBorde,7);
+   nativeRect(g,x+2,y+2,146,52,a.done?0x2a3f78:0x0a1638,6);
    // Medal.
    g.fillStyle(MENU_UI.contorno,1).fillCircle(x+22,y+28,15);
    g.fillStyle(a.done?MENU_UI.oroBorde:0x3a4a6a,1).fillCircle(x+22,y+28,13);
@@ -3675,7 +3640,8 @@ create(){
   // Dark text on the light speech bubble: no outline (it smudged the letters).
   textoMenu(this,98,64,'Bem-vindo!',{tam:9,color:MENU_UI.textoOscuro,borde:0,literal:true}).setOrigin(.5).setDepth(4);
   textoMenu(this,98,79,'Em que posso ajudar?',{tam:7,color:'#36507a',borde:0,literal:true}).setOrigin(.5).setDepth(4);
-  this.photoCard(16,100,164,128,{art:'px-town-inn',frame:MENU_UI.panelBorde,depth:2,dim:0,tint:0x478dbb,panY:.5});
+  shop.fillStyle(0x7fb2e8,.35).fillRect(16,110,164,92);
+  for(let sx=22;sx<176;sx+=26)shop.fillStyle(0x5b8bc8,.55).fillRect(sx,116,20,30);
   this.npcSprite('clerk',98,214,3.2,5);
   const counter=this.add.graphics().setDepth(6);
   nativeRect(counter,16,196,164,30,0x1f3f7a,5);nativeRect(counter,16,196,164,8,0x6c9fe8,4);
@@ -3694,7 +3660,8 @@ create(){
    const x=203+(i%3)*143,y=49+Math.floor(i/3)*120;
    const price=priceNow(state,item),isDeal=market.deal===item.id;
    const afford=state.money>=price;
-   this.photoCard(x,y,138,114,{art:['city-celadon','city-saffron','story-town','city-vermilion','city-fuchsia','story-silph'][i%6],frame:afford?MENU_UI.panelBorde:0x7a4a62,depth:2,dim:afford?.35:.6,tint:0x478dbb,panY:.4});
+   nativeRect(cards,x,y,138,114,afford?MENU_UI.panelBorde:0x5a3a52,7);
+   nativeRect(cards,x+2,y+2,134,110,0x0a1a46,6);
    nativeRect(cards,x+50,y+8,38,38,MENU_UI.contorno,6);nativeRect(cards,x+52,y+10,34,34,0x1d3c7a,5);
    const art=this.add.image(x+69,y+27,shopItemSprite(this,item));
    // Original FRLG indexed icon at its native pixel resolution (no serrated
@@ -5010,6 +4977,7 @@ create(){
    nativeRect(g,x,y,CW,CH,MENU_UI.contorno,6);
    nativeRect(g,x+1,y+1,CW-2,CH-2,tone,5);
    nativeRect(g,x+2,y+2,CW-4,CH-4,row.seen?0x0f2352:0x0a1638,4);
+   // Portrait window; unseen species are a silhouette.
    nativeRect(g,x+4,y+4,30,30,row.seen?0x1d3c7a:0x081232,4);
    requestCardPortrait(this,key,'assets/pmd/'+dex+'/portrait.png',()=>{
     if(!g.active)return;

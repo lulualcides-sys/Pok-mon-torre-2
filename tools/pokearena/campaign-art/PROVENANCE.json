@@ -44,15 +44,7 @@
   "story-office.png": "bdd54a138311f2c3501cff847d4ae4c37e59bf4de1fd0c34ffad1fbfc4455284",
   "story-town.png": "59a98ccdca004b41e5a282fd04355d99ebf2303374de5c71970877c18f8ae854",
   "lair-navel-base.png": "92e81c6c28e5ff31aecd301fd50c7c2b247045f4bfcf869b0e77eecd7e5f6e5d",
-  "lair-navel-peak.png": "cab25ad734f19b4e09807086f36ead7d8abae6ce1906b05ead9fdf27570f2558",
-  "px-forest.png": "8293ff53bad0330ef60f9df6297b3e9b7b11d6ca8f03717c054b6de46795977d",
-  "px-desert.png": "3b01ddac8da6dcf8d80ec1d1ebabec3e9053ff5599c03f7bb1d6b166fad584f9",
-  "px-beach.png": "0384859f1f143e8cff701d783344f0eefcf01572c1a62be625db83d003252bab",
-  "px-cave-door.png": "18b0c44accb20ba20566521c2a595cf39f5103775c3a47611892bac828bdca20",
-  "px-cave.png": "fa4c52a06a9b2df006570eb37597adcd306e52973ae9ca391568f2109e67ed11",
-  "px-dawn.png": "e7327dd2befb3e64c692fd0d8bd33c958d6329eee0e7b137a8491001ccd10034",
-  "px-sky.png": "8a149e37cf061c9a52d0b8e8e3de14dbbc99cc07c0d4a15f7b09e8eeb36940cb",
-  "px-town-inn.png": "17cd0b9148ddff7e4c456d60cf468804648c6ce735571a8fb455c473edea6c71"
+  "lair-navel-peak.png": "cab25ad734f19b4e09807086f36ead7d8abae6ce1906b05ead9fdf27570f2558"
  },
  "derived": {
   "icon-center.png": {
@@ -255,26 +247,5 @@
    509
   ],
   "note": "Cume da Rocha Navel (Ho-Oh): faixa recortada com a plataforma a 82% da altura, reduzida à metade (vizinho mais próximo) e a 256 cores."
- },
- "pixelArtCC0": {
-  "source": "OpenGameArt 'Pixel-Art Backgrounds' (Airos), https://opengameart.org/content/pixel-art-backgrounds-0",
-  "license": "CC0 1.0",
-  "files": [
-   "px-forest.png",
-   "px-desert.png",
-   "px-beach.png",
-   "px-cave-door.png",
-   "px-cave.png",
-   "px-dawn.png",
-   "px-sky.png"
-  ],
-  "note": "Ampliado com vizinho mais próximo (inteiro) para manter o pixel art nítido."
- },
- "pixelArtCC0Town": {
-  "source": "OpenGameArt 'RPG Town Pixel Art Assets' (Luis Zuno / ansimuz), https://opengameart.org/content/rpg-town-pixel-art-assets",
-  "license": "CC0 1.0",
-  "files": [
-   "px-town-inn.png"
-  ]
  }
 }
