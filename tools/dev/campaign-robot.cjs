@@ -91,7 +91,7 @@ const log=(...a)=>console.log('[robo]',...a);
    await page.evaluate(([wild])=>{const s=window.__pt2Game.scene.getScene('campanha');s.enterBattle(window.__core.readCampaign(),wild,{skipStory:true,leagueOk:true})},[wild]);
    try{await page.waitForFunction(()=>{const c=window.__pt2Game.scene.getScene('combate');return c?.sys.isActive()&&c.fase==='lucha'},null,{timeout:90000})}
    catch{await shot('falha-inicio-luta-'+report.battles);throw Error('a luta não começou em 90 s')}
-   const bt=Date.now();let tried=false,aimSince=0;
+   const bt=Date.now();let tried=false,aimSince=0,lastPotion=0;
    for(;;){
     await sleep(1000);
     const st=await page.evaluate(()=>{const g=window.__pt2Game,c=g.scene.getScene('combate');
@@ -99,6 +99,19 @@ const log=(...a)=>console.log('[robo]',...a);
      return {active,fps:g.loop.actualFps,foeHp:e?.hpMax?e.hp/e.hpMax:1,phase:c?.fase,canCapture:!!c?.__torre2WildCapture&&!c?.__torre2CaptureBusy}});
     if(!st.active)break;
     if(st.fps)fpsAll.push(st.fps);
+    // Like a fan: when the fighter is below 35% HP and the bag has a Potion, open the
+    // battle bag, heal and go back (real UI zones; the game limits uses per fight).
+    if(st.phase==='lucha'&&Date.now()-lastPotion>5000){
+     const used=await page.evaluate(async()=>{
+      const sc=window.__pt2Game.scene.getScene('combate');const me=sc?.luchadores?.[0];if(!me?.hpMax||me.hp/me.hpMax>=.35)return null;
+      const inv=window.__core.readCampaign().inventory||{};const id=['superpotion','potion'].find(k=>(inv[k]||0)>0);if(!id)return null;
+      const zone=(key,val)=>sc.children.list.find(o=>o.type==='Zone'&&o.getData?.(key)!==undefined&&(val===undefined||o.getData(key)===val));
+      const fire=z=>z?.emit('pointerdown',{},0,0,{stopPropagation(){}});
+      const open=zone('torre2-battle-bag-open');if(!open)return null;fire(open);await new Promise(r=>setTimeout(r,350));
+      const it=zone('torre2-battle-bag-item',id);if(!it){fire(zone('torre2-battle-bag-back'));return null}
+      fire(it);await new Promise(r=>setTimeout(r,350));fire(zone('torre2-battle-bag-back'));return id});
+     lastPotion=Date.now();if(used)report.battlePotions=(report.battlePotions||0)+1;
+    }
     // A capture menu left open pauses the fight: close it like a player
     // tapping outside it (margin zone of the menu).
     if(st.phase==='torre2-aim'){aimSince||=Date.now();if(Date.now()-aimSince>4000){aimSince=0;report.menuClosed=(report.menuClosed||0)+1;
@@ -196,12 +209,15 @@ const log=(...a)=>console.log('[robo]',...a);
     for(let i=0;i<s.team.length;i++){const m=c.readCampaign().team[i];if(!m||!(m.hp>0)||(!m.status&&!m.confusion))continue;
      for(const id of cures){let st=c.readCampaign();if(!((st.inventory?.[id]||0)>0)&&!c.inLeague?.(st))c.purchaseItem(st,id);
       const r=c.useStatusCure(c.readCampaign(),id,i);if(r?.ok){done.cures++;break}}}
+    // 5b) Stock Super Potions/Potions for the fight (outside the League), keeping money for balls.
+    if(!c.inLeague?.(c.readCampaign())){for(const id of ['superpotion','potion']){for(let k=0;k<10;k++){const st=c.readCampaign();
+      if((st.inventory?.[id]||0)>=6||Number(st.money||0)<600)break;const r=c.purchaseItem(st,id);if(r===false||r?.ok===false)break;done.potions=(done.potions||0)+1}}}
     // 6) Lead with the best healthy Pokémon against this opponent.
     s=c.readCampaign();let best=-1;s.team.forEach((m,i)=>{if(!(m.hp>0))return;if(best<0||score(m)>score(s.team[best]))best=i});
     if(best>=0&&best!==s.active){c.selectTeamMember(s,best);done.lead=s.team[best].id}
     return done});
    report.prep=report.prep||{};
-   for(const k of ['tms','moves','items','cures','swaps'])report.prep[k]=(report.prep[k]||0)+out[k];
+   for(const k of ['tms','moves','items','cures','swaps','potions'])report.prep[k]=(report.prep[k]||0)+(out[k]||0);
    if(out.lead)report.prep.leads=(report.prep.leads||0)+1;
   }
   let lastKey='',lossesHere=0,attemptsHere=0,grindLeft=0,lastBadges=(await state()).badges?.length||0;
@@ -303,7 +319,7 @@ function markdown(r){
   `- **Resultado:** ${r.finished} · ${r.badges} insígnia(s)${r.goalBadges==='tudo'?' · meta: zerar o jogo (8 insígnias + Liga)':' de '+r.goalBadges} · etapa ${r.stage}${r.champion?' · 🏆 CAMPEÃO':''}`,
   `- **Inicial:** ${r.starter} · **parte ${r.part}** · ${r.minutesUsed} min nesta parte, ${r.minutesTotal} min no total`,
   `- **Lutas:** ${r.battles} (${r.wins} vitórias, ${r.losses} derrotas; ${r.wild} selvagens, ${r.grindBattles} de treino) · média ${r.battleSecondsAvg??'-'} s por luta`,
-  r.prep?`- **Preparação antes das lutas:** ${r.prep.tms||0} TMs ensinadas · ${r.prep.moves||0} golpes trocados · ${r.prep.items||0} itens equipados · ${r.prep.cures||0} status curados · ${r.prep.swaps||0} trocas com o PC · ${r.prep.leads||0} vezes escolheu quem abre a luta`:'',
+  r.prep?`- **Preparação antes das lutas:** ${r.prep.tms||0} TMs ensinadas · ${r.prep.moves||0} golpes trocados · ${r.prep.items||0} itens equipados · ${r.prep.cures||0} status curados · ${r.prep.potions||0} poções compradas · ${r.battlePotions||0} usadas em luta · ${r.prep.swaps||0} trocas com o PC · ${r.prep.leads||0} vezes escolheu quem abre a luta`:'',
   r.potionsUsed||r.potionsBought?`- **Liga:** ${r.potionsBought||0} Super Poções compradas · ${r.potionsUsed||0} poções usadas`:'',
   `- **Capturas:** ${r.captures} de ${r.captureTries} tentativas · **Centro:** ${r.heals}× · **Poké Balls compradas:** ${r.ballsBought} · **Eevee:** ${r.eevee}`,
   `- **FPS na luta:** média ${r.fps.avg??'-'}, mínimo ${r.fps.min??'-'} (${r.fps.samples} amostras)`,
