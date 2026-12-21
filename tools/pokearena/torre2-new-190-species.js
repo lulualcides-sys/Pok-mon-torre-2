@@ -1,12 +1,11 @@
-/* Poké Arena 2D 1.9.0 additions as ADDITIVE Torre 2 species (owner request
- * 2026-12-21: "só os golpes novos e os Pokémon novos"). Same rules as the
- * Johto 100: original P2 fighters are never touched; a species that the native
- * roster already owns (by id or dex) is skipped; kits use ONLY executable
- * library moves legal in the row's PokeAPI learnset (no invented moves, no
- * Hyper Beam fallback, empty slots stay empty). Sprites: SpriteCollab (build time).
+/* Poké Arena 2D 1.9.0 species with the EXACT native kits (owner 2026-12-21:
+ * "igual os golpes da base, não quero genérico"). Data: p190/species-data.js
+ * (evaluated from the upstream roster); move forms: p190/*.js registered by
+ * p190/bridge.js. Original 1.4.1 fighters are never modified. Sprites come from
+ * SpriteCollab at build time (install-johto-sprites.mjs).
  */
 import {NEW_190_ROWS} from "./new-190-data.js";
-import {johtoMoveLibrary,johto100Kit} from "./johto-100-species.js";
+import {P190_ROOTS} from "./p190/species-data.js";
 const canon=s=>String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
  .toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 // PMD/SpriteCollab form keys: Galarian Meowth is form 0002 of #0052.
@@ -30,33 +29,21 @@ const stats=p=>({
 });
 const stage=(p,kit)=>({dex:dexKey(p),nombre:p[1].toUpperCase().replace("-GALAR",""),tipos:[...p[2]],...stats(p),kit});
 export function addNew190Species(original){
- const library=johtoMoveLibrary(original);
- const names=new Set(),dexes=new Set();
- const reg=f=>{if(!f)return;for(const n of [f.id,f.nombre]){const k=canon(n);if(k)names.add(k)}
-  const d=String(f.dex||"");if(d)dexes.add(d.padStart(4,"0"))};
- for(const p of original){reg(p);reg(p.mega);for(const s of p.evoluciones||[]){reg(s);reg(s.mega)}}
- const result=[];
- for(const p of NEW_190_ROWS){
-  // Roots only: stages with a parent inside this set hang under that root;
-  // Annihilape (parent Primeape) is bridged below.
-  if(p[9]&&byNumber.has(p[9]))continue;
-  if(p[9]&&!byNumber.has(p[9]))continue;
-  if(names.has(canon(p[1]))||dexes.has(dexKey(p)))continue;
-  const kit=johto100Kit(p,library);
-  result.push({
-   id:p[1],dex:dexKey(p),nombre:p[1].toUpperCase().replace("-GALAR",""),
-   torre2New190:true,torre2ArenaAdded:true,torre2ArenaRegion:"POKEARENA190",
-   tipos:[...p[2]],rol:["FIGHTING","GROUND","ROCK"].includes(p[2][0])?"FISICO":"MIXTO",
-   lema:"POKÉ ARENA 1.9.0",...stats(p),ia:{rango:115},kit:{...kit,esp:{...dash}},
-   evoluciones:lineage(p).map(q=>stage(q,johto100Kit(q,library)))
-  });
+ // Native Poké Arena 1.9.0 roots (exact upstream kits, forms and evolutions).
+ // Original P2 species are never touched; a Torre-added (non-native) copy of the
+ // same id/dex is replaced so its kit matches the base exactly.
+ const nativeIds=new Set(),nativeDex=new Set();
+ for(const p of original){
+  if(p.torre2ArenaAdded)continue;
+  for(const x of [p,...(p.evoluciones||[])]){nativeIds.add(canon(x.id||x.nombre));const d=String(x.dex||"");if(d)nativeDex.add(d.padStart(4,"0"))}
  }
- // Annihilape evolves from Primeape: extend the Torre 2 Mankey family only
- // (the native roster is read-only); idempotent.
- const ape=NEW_190_ROWS.find(p=>p[1]==="annihilape");
- const mankey=[...original,...result].find(p=>p.id==="mankey"&&p.torre2ArenaAdded===true);
- if(ape&&mankey&&!(mankey.evoluciones||[]).some(e=>String(e.dex)==="0979"))
-  mankey.evoluciones=[...(mankey.evoluciones||[]),stage(ape,johto100Kit(ape,library))];
- // Perrserker needs Galarian Meowth as its root; both live in NEW_190_ROWS.
- return result;
+ const added=[];
+ for(const root of P190_ROOTS){
+  const dexes=[root,...(root.evoluciones||[])].map(x=>String(x.dex||"").padStart(4,"0"));
+  if(nativeIds.has(canon(root.id))||dexes.some(d=>nativeDex.has(d)))continue;
+  const merged={...structuredClone(root),torre2New190:true,torre2ArenaAdded:true,torre2ArenaRegion:"POKEARENA190"};
+  const at=original.findIndex(p=>p.torre2ArenaAdded&&canon(p.id)===canon(root.id));
+  if(at>=0)original[at]=merged;else added.push(merged);
+ }
+ return added;
 }

@@ -6,6 +6,7 @@ on:
     # approved-alpha QA, not just unit tests.
     paths:
       - 'tools/pokearena/publish-alpha0762.mjs'
+      - 'tools/pokearena/p190/**'
       - 'tools/pokearena/restore-audited-alpha0762.sh'
       - 'tools/pokearena/restore-audited-alpha141.sh'
       - 'tools/pokearena/restore-audited-alpha0773.sh'
@@ -98,6 +99,7 @@ on:
     # A runtime overlay change always triggers the auditable Pages pipeline.
     paths:
       - 'tools/pokearena/publish-alpha0762.mjs'
+      - 'tools/pokearena/p190/**'
       - 'tools/pokearena/restore-audited-alpha0762.sh'
       - 'tools/pokearena/restore-audited-alpha141.sh'
       - 'tools/pokearena/restore-audited-alpha0773.sh'
