@@ -145,6 +145,9 @@ const newModuleNames=[
  ['tools/pokearena/multiplayer/torre2-mqtt.js','torre2/mqtt.js'],
  ['tools/pokearena/multiplayer/torre2-multiplayer.js','torre2/multiplayer.js']
 ];
+const p190Dir='tools/pokearena/p190/';
+for(const name of (await fs.readdir(p190Dir)).filter(n=>n.endsWith('.js')).sort())
+ newModuleNames.push([p190Dir+name,'torre2/p190/'+name]);
 const newModules=await Promise.all(newModuleNames.map(async([source,target])=>{
  const content=await read(source);
  must(content.length>900,'truncated '+source);
@@ -236,7 +239,7 @@ const eeveeBranches=[
  'throw Error("Missing Eevee real evolution moves or art");'
 ].join('');
 let rosterPatched=sourceRoster.replace(rosterAnchor,
- 'TODOS.push(...addNew190Species(TODOS));upgradeKantoEvolutionBattleKits(TODOS);'+eeveeBranches+'const ROSTER=');
+ 'upgradeKantoEvolutionBattleKits(TODOS);TODOS.push(...addNew190Species(TODOS));'+eeveeBranches+'const ROSTER=');
 rosterPatched='import{addNew190Species}from"./torre2/new-190-species.js";'+rosterPatched;
 
 const nativeSkills=await read(path.join(original,'habilidades.js'));
@@ -267,7 +270,19 @@ const moveGuards=[
 // guard has nothing to protect there; the other two still apply exactly.
 for(const [from,,label] of moveGuards){if(baseAlpha==='1.4.1'&&label==='energy ball image'&&!nativeSkills.includes(from))continue;exactly(nativeSkills,from,label+' guard');}
 let guardedSkills=nativeSkills;for(const [from,to] of moveGuards)guardedSkills=guardedSkills.replace(from,to);
-const skillUpdate=guardedSkills.replace(fxImport,fxImport+wobbuffetImport)
+// Native Poké Arena 1.9.0 move forms (owner 2026-12-21: identical to the base, no generic stand-ins).
+const p190Anchor='Object.assign(FORMAS,FORMAS_TALONFLAME);conAyudaTalonflame({dash});';
+exactly(nativeSkills,p190Anchor,'1.9.0 move form registration');
+const rielAnchor='}else if(trazo==="recto"){rayoRecto(e,pts,h.tinta??tintaRayo(h))}';
+exactly(guardedSkills,rielAnchor,'beam trace chain (riel)');
+guardedSkills=guardedSkills.replace(rielAnchor,'}else if(trazo==="riel"){pintarRiel(e,curvo&&acierto?pts:[{x:ox,y:oy},{x:gx,y:gy-altFin}],h);const F=vfx.tono(h,16710083);e.cameras.main.flash(70,F>>16,(F>>8)&255,F&255)}else if(trazo==="recto"){rayoRecto(e,pts,h.tinta??tintaRayo(h))}');
+const p190Import='import{registerP190}from"./torre2/p190/bridge.js";import{pintarRiel}from"./torre2/p190/railgun.js";';
+const p190Call='registerP190(FORMAS,{dash,golpe,asistir,paredesActivas,cortarProyectiles,paredEntre,golpearParedes,sueloAgrietado,soltarRayo});';
+guardedSkills=guardedSkills.replace(p190Anchor,p190Anchor+p190Call);
+const estelaAnchor='const ESTELA={agua:["gota",9684477],';
+exactly(guardedSkills,estelaAnchor,'ESTELA table');
+guardedSkills=guardedSkills.replace(estelaAnchor,estelaAnchor+'barro:["polvo",8145442],');
+const skillUpdate=(p190Import+guardedSkills).replace(fxImport,fxImport+wobbuffetImport)
  .replace(fxSpread,'const FORMAS={...TORRE2_FORMS,...TORRE2_WOBBUFFET_FORMS,')
  .replace(presentAnchor,presentAnchor+'try{globalThis.__torre2Cast?.(l,slot,h)}catch{}');
 must(skillUpdate.includes('...TORRE2_WOBBUFFET_FORMS'),'Wobbuffet cast registration failed');
@@ -519,7 +534,39 @@ must(newModule!==oldModule,'unchanged release hash');
 const dest=path.join(root,newModule);
 await fs.cp(original,dest,{recursive:true,force:false,errorOnExist:true});
 for(const {target,content} of overlays)await fs.writeFile(path.join(dest,target),content);
+await fs.mkdir(path.join(dest,'torre2/p190'),{recursive:true});
 for(const {target,content} of newModules)await fs.writeFile(path.join(dest,target),content);
+// 1.9.0 pixel helpers used by the native move renderers (additive; base exports untouched).
+{
+ const pxFile=path.join(dest,'pixeles.js');
+ const px=(await read(pxFile)).trimEnd();
+ must(px.includes('function poligono(')&&px.endsWith('export{contorno,corona,elipse,filas,girar,linea,onda,poligono,punto,triangulo};'),'pixeles.js layout changed');
+ await fs.writeFile(pxFile,px+'function luna(s,t,n,i,e,o,c,a,l=1,r=1){const u=[];for(let h=0;h<=12;h++){const M=e-o+2*o*h/12;u.push(t+Math.cos(M)*i,n+Math.sin(M)*i*r)}for(let h=11;h>0;h--){const M=e-o+2*o*h/12,p=i-c*Math.sin(Math.PI*h/12);u.push(t+Math.cos(M)*p,n+Math.sin(M)*p*r)}poligono(s,u,a,l)}function cinta(s,t,n,i,e=1){const o=[],c=[],L=t.length;for(let l=0;l<L;l++){const r=t[Math.max(0,l-1)],u=t[Math.min(L-1,l+1)],f=u[0]-r[0],h=u[1]-r[1],M=Math.hypot(f,h)||1,p=Math.max(.5,t[l][2]+n);o.push(t[l][0]-h/M*p,t[l][1]+f/M*p);c.unshift(t[l][0]+h/M*p,t[l][1]-f/M*p)}poligono(s,o.concat(c),i,e)}export{luna,cinta};');
+}
+// 1.9.0 native move art: 16 sprite sheets, their HOJAS entries and the ESTELA trail "barro" (Mud-Slap).
+{
+ // 1.9.0 AI tolerates an expired area effect (diana() === null); the base AI crashed on it.
+ {
+  const iaFile=path.join(dest,'ia.js');
+  const iaAnchor='const dn=o.diana(),zx=yo.x-dn.x';
+  let iaSource=await read(iaFile);
+  exactly(iaSource,iaAnchor,'AI area-threat anchor');
+  await fs.writeFile(iaFile,iaSource.replace(iaAnchor,'const dn=o.diana()??{x:1e5,y:1e5,radio:0,queda:1},zx=yo.x-dn.x'));
+ }
+ const sheets=JSON.parse(await read(p190Dir+'hojas-new.json'));
+ const vfxFile=path.join(dest,'vfx.js');
+ let vfxSource=await read(vfxFile);
+ const hojasAnchor='const HOJAS={ember:';
+ exactly(vfxSource,hojasAnchor,'HOJAS table');
+ vfxSource=vfxSource.replace(hojasAnchor,'const HOJAS={'+Object.entries(sheets).map(([k,v])=>JSON.stringify(k)+':'+JSON.stringify(v)).join(',')+',ember:');
+ await fs.writeFile(vfxFile,vfxSource);
+ const sheetDir=path.join(root,'assets/vfx');
+ for(const file of await fs.readdir(p190Dir+'assets/vfx')){
+  const target=path.join(sheetDir,file);
+  must(!(await fs.stat(target).catch(()=>null)),'vfx sheet would overwrite '+file);
+  await fs.copyFile(p190Dir+'assets/vfx/'+file,target);
+ }
+}
 // Owner request (2026-11-19/20): no news on screen. The base client mounts a
 // sliding NEWS side tab (noticias.js) and a patch-notes popup (comunicado.js)
 // from main.js; neither is started in the published copy.

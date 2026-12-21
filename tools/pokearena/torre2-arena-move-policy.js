@@ -401,6 +401,8 @@ export function installArenaMovePolicy(Luchador,roster,extraApproved=[]){
   // Kanto Arena-121 fallback or native cooldown rewrite.
   // Eevee's stage is built from the actual installed Johto form. Never
   // re-plan Espeon/Umbreon through Kanto and erase its original/legal kit.
+  // Poké Arena 2D 1.9.0 natives: exact upstream kit, never re-planned (owner 2026-12-21).
+  if(this.def.torre2New190===true)return original;
   if(this.def.torre2Johto100===true||
      (this.def.id==='eevee'&&['espeon','umbreon'].includes(id)))
    return enforceNativeHexCooldown(original);
