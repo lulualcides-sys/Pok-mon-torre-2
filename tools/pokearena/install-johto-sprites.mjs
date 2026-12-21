@@ -6,13 +6,17 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import {JOHTO_100_ROWS} from "./torre2-johto-100-data.js";
+import {NEW_190_ROWS} from "./torre2-new-190-data.js";
 export const JOHTO_SPRITECOLLAB_COMMIT="bbed4cdf28546e18df6f821d78853d54e1e64b56";
 const ROOT="https://raw.githubusercontent.com/PMDCollab/SpriteCollab/"+JOHTO_SPRITECOLLAB_COMMIT+"/";
 const ACTIONS=["Idle","Walk","Attack","Shoot","Charge","Hurt","Faint",
  "Hop","Swing","Double","Rotate","Pose","Strike","SpAttack","Emit"];
 const nDex=id=>String(id).padStart(4,"0");
 // Add original PMDCollab Gen-IV Magmortar art without replacing native client sprites.
-const ALL_SPRITE_ROWS=[...JOHTO_100_ROWS,[467,"magmortar"]];
+const ALL_SPRITE_ROWS=[...JOHTO_100_ROWS,[467,"magmortar"],...NEW_190_ROWS];
+// Forms use "0052-0002" locally and "0052/0002" in SpriteCollab.
+const kOf=row=>row[1]==="meowth-galar"?"0052-0002":nDex(row[0]);
+const sc=p=>p.replace(/^(\d{4})-(\d{4})/,"$1/$2");
 const tag=(source,name)=>source.match(new RegExp("<"+name+">([\\s\\S]*?)<\\/"+name+">"))?.[1]?.trim()||"";
 function animations(xml,dex){
  const anims={};const blocks=[...xml.matchAll(/<Anim>([\s\S]*?)<\/Anim>/g)];
@@ -70,7 +74,7 @@ export async function installJohtoSpriteCollabAssets(site,{
  const root=path.join(site,"assets/pmd"),manifestFile=path.join(root,"manifest.json");
  const manifest=JSON.parse(await fs.readFile(manifestFile,"utf8"));
  // This is additive. Existing original Poké Arena PMD assets are immutable.
- const missing=ALL_SPRITE_ROWS.filter(p=>!manifest[nDex(p[0])]);
+ const missing=ALL_SPRITE_ROWS.filter(p=>!manifest[kOf(p)]);
  const jobs=[];
  let totalBytes=0,totalPNG=0;
  // Earlier installs omitted Magmortar's genuine SpAttack/Emit animations
@@ -96,8 +100,8 @@ export async function installJohtoSpriteCollabAssets(site,{
   }
  }
  await pool(missing,Math.min(concurrency,12),async row=>{
-  const dex=nDex(row[0]);
-  const xml=(await load(ROOT+"sprite/"+dex+"/AnimData.xml")).toString("utf8");
+  const dex=kOf(row);
+  const xml=(await load(ROOT+"sprite/"+sc(dex)+"/AnimData.xml")).toString("utf8");
   const anims=animations(xml,dex);
   if(!anims.Idle)throw Error("SpriteCollab lacks Idle sheet for #"+dex);
   const distinct=[...new Set(Object.values(anims).map(a=>a.file))];
@@ -105,14 +109,14 @@ export async function installJohtoSpriteCollabAssets(site,{
   const info={shadowSize:Number(tag(xml,"ShadowSize"))||1,anims,feet:0,head:-16,width:24};
   manifest[dex]=info;
   for(const file of distinct)jobs.push({
-    url:ROOT+"sprite/"+file,
+    url:ROOT+"sprite/"+sc(file),
     file:path.join(root,file),
     required:file.endsWith("/Idle-Anim.png")||
      (dex==="0467"&&file.endsWith("/SpAttack-Anim.png")),
     dex
   });
   jobs.push({
-   url:ROOT+"portrait/"+dex+"/Normal.png",
+   url:ROOT+"portrait/"+sc(dex)+"/Normal.png",
    file:path.join(root,dex,"portrait.png"),required:true,dex
   });
  });
@@ -133,14 +137,14 @@ export async function installJohtoSpriteCollabAssets(site,{
   totalBytes+=bytes.length;totalPNG++;
  });
  for(const row of missing){
-  const dex=nDex(row[0]),m=manifest[dex];
+  const dex=kOf(row),m=manifest[dex];
   for(const [name,anim] of Object.entries(m.anims))
    if(!anim.file)delete m.anims[name];
   if(!m.anims.Idle)throw Error("Missing usable Idle animation for Johto "+dex);
  }
  for(const row of ALL_SPRITE_ROWS)
-  if(!manifest[nDex(row[0])]?.anims?.Idle)
-   throw Error("Johto asset coverage incomplete for "+nDex(row[0]));
+  if(!manifest[kOf(row)]?.anims?.Idle)
+   throw Error("Johto asset coverage incomplete for "+kOf(row));
  // A manifest-only check misses absent files and missing special-cast
  // animation. Magmortar uses the real SpriteCollab sheet, never a blank tile.
  for(const name of ["Idle","Attack","Shoot","SpAttack","Emit"]){

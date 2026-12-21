@@ -88,6 +88,9 @@ const overlayNames=[
 // New Torre 2 modules (not in the audited build): written next to the
 // overlays; refused if the audited build already has a file with that name.
 const newModuleNames=[
+ // Poké Arena 1.9.0 species added as additive Torre 2 species (2026-12-21).
+ ['tools/pokearena/torre2-new-190-data.js','torre2/new-190-data.js'],
+ ['tools/pokearena/torre2-new-190-species.js','torre2/new-190-species.js'],
  // Owner 2026-12-12: offline 8-player CPU tournament scene.
  ['tools/pokearena/torre2-torneo-scene.js','torre2/torneo-scene.js'],
  ['tools/pokearena/torre2-economy.js','torre2/economy.js'],
@@ -233,7 +236,8 @@ const eeveeBranches=[
  'throw Error("Missing Eevee real evolution moves or art");'
 ].join('');
 let rosterPatched=sourceRoster.replace(rosterAnchor,
- 'upgradeKantoEvolutionBattleKits(TODOS);'+eeveeBranches+'const ROSTER=');
+ 'TODOS.push(...addNew190Species(TODOS));upgradeKantoEvolutionBattleKits(TODOS);'+eeveeBranches+'const ROSTER=');
+rosterPatched='import{addNew190Species}from"./torre2/new-190-species.js";'+rosterPatched;
 
 const nativeSkills=await read(path.join(original,'habilidades.js'));
 const fxImport='import{TORRE2_FORMS}from"./torre2/signature-fx.js";';
