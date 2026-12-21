@@ -307,7 +307,7 @@
     "Powder Snow",
     "Zap Cannon"
    ],
-   "movesAlreadyApprovedNote": "Native P2 now has these names; per AGENTS rule 2 the exact VFX policy must be decided by the owner before any change. Approved Torre 2 effects stay untouched.",
+   "movesAlreadyApprovedNote": "Owner decision 2026-12-21: the native P2 look of Thief, Powder Snow and Zap Cannon is prettier and replaces the approved Torre 2 effects when the 1.9.0 base is integrated (explicit authorization; supersedes the preservation rule for these three only).",
    "speciesWithChangedData": [
     "bulbasaur",
     "charmander",
@@ -391,6 +391,9 @@
    "nextSteps": [
     "Ask the Poké Arena 2D owners for readable source and the full asset pack, then follow docs/ATUALIZAR-CLIENTE-BASE.md.",
     "Until then: reference only; no executable change."
+   ],
+   "ownerDecisions": [
+    "Thief, Powder Snow, Zap Cannon: use the native 1.9.0 VFX instead of the approved Torre 2 versions (2026-12-21)."
    ]
   }
  ],
