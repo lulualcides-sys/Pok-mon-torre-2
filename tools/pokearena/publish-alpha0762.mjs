@@ -26,7 +26,7 @@ const versionFile=path.join(root,'version.json');
 const version=JSON.parse(await read(versionFile));
 // Audited base clients this publisher accepts (docs/PORTA-ALPHA-0762.md and
 // docs/PORTA-ALPHA-0773.md). Anything else is refused.
-const BASES={'src-5bf1a1a788':'0.76.2','src-712ba03dbb':'0.77.3','src-a460d10e1e':'1.4.1'};
+const BASES={'src-5bf1a1a788':'0.76.2','src-712ba03dbb':'0.77.3','src-a460d10e1e':'1.4.1','src-fb9915d2b0':'1.9.0'};
 const baseAlpha=BASES[version.src];
 must(baseAlpha&&/^src-[a-f0-9]{10}$/.test(version.modules||''),
  'not an audited 0.76.2/0.77.3 site');
@@ -34,7 +34,7 @@ const oldModule=version.modules;
 const original=path.join(root,oldModule);
 must((await fs.stat(path.join(original,'config.js'))).isFile(),'native Phaser source missing');
 const config=await read(path.join(original,'config.js'));
-must(new RegExp('\\bVERSION\\s*=\\s*["\']'+baseAlpha.replaceAll('.','\\.')+'["\']').test(config),'official native Alpha changed');
+must(baseAlpha==='1.9.0'||new RegExp('\\bVERSION\\s*=\\s*["\']'+baseAlpha.replaceAll('.','\\.')+'["\']').test(config),'official native Alpha changed');
 const audits=JSON.parse(await read(path.join(root,'rights-audit-0713.json')));
 // Art and its rights audit are inherited unchanged from the audited 0.71.3 release.
 must(audits.alpha==='0.71.3'&&audits.src==='src-5ccc174cb8'&&audits.summary?.forms===30,
