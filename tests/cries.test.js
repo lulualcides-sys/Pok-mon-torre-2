@@ -18,9 +18,9 @@ test('accepts Ogg and MP3, refuses error pages',()=>{
  assert.ok(isAudio(f('OggS')));assert.ok(isAudio(f([0xff,0xfb,0x94])));assert.ok(isAudio(f('ID3')));
  assert.ok(!isAudio(f('<!DOCTYPE html>')));assert.ok(!isAudio(Buffer.from('OggS')));
 });
-test('cries play at half the volume the client asks for',()=>{
+test('cries play at a quarter of the volume the client asks for',()=>{
  const src='function grito(n,x,opciones={}){sfx(n,{pan:Math.max(-1,Math.min(1,(x-320)/400)),...opciones});return true}';
  const vols=[];const grito=new Function('sfx',patchCryVolume(src)+';return grito')((n,o)=>vols.push(o.vol));
  grito('a',320,{vol:.9});grito('a',320,{vol:.8});grito('a',320);
- assert.deepEqual(vols,[.45,.4,.5]);assert.throws(()=>patchCryVolume('x'));
+ assert.deepEqual(vols,[.225,.2,.25]);assert.throws(()=>patchCryVolume('x'));
 });
