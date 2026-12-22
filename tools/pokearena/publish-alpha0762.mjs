@@ -585,6 +585,7 @@ for(const {target,content} of newModules)await fs.writeFile(path.join(dest,targe
 }
 await fs.writeFile(path.join(dest,'habilidades.js'),skillUpdate);
 await fs.writeFile(path.join(dest,'paquetes.js'),packsPatched);
+fighter+='\nimport{installP190Engine}from"./torre2/p190/engine.js";installP190Engine(Luchador);\n';
 await fs.writeFile(path.join(dest,'luchador.js'),fighter);
 await fs.writeFile(path.join(dest,'escenas/titulo.js'),title);
 await fs.writeFile(path.join(dest,'red.js'),redPatched);
