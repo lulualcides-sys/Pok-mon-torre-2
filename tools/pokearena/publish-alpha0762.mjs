@@ -8,6 +8,7 @@ import {patchP190Skills,patchP190Fighter,patchP190Ai} from './p190-engine-patche
 import {P190_DEXES} from './p190-dexes.mjs';
 import {patchTitleMenuLayout} from './title-menu-layout.mjs';
 import {installCries,patchCryLoader,patchCryVolume} from './install-cries.mjs';
+import {installGymArt,patchGymScreen} from './gym-screen.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -762,23 +763,9 @@ if(baseAlpha==='1.4.1'){
  const svTitle='titulo:()=>"SURVIVORS  ·  CHOOSE POKÉMON"';
  exactly(ti,svTitle,'Survivors chooser title');
  ti=ti.replace(svTitle,'titulo:()=>{let o={};try{o=JSON.parse(localStorage.getItem("torre2-survivors-progress")||"{}")}catch{}const m=Math.floor((o.tempo||0)/60),sg=String(Math.floor((o.tempo||0)%60)).padStart(2,"0");return "UNLOCK · PICHU "+m+":"+sg+"/3:00 · STARYU "+Math.min(o.kos||0,300)+"/300 K.O. · ZERAORA "+Math.min(o.chefes||0,1)+"/1 BOSS"}');
- // Owner request 2026-12-12: gym/League portraits were plain circles because the
- // 1.4.1 capture has no assets/ui/gimnasios folder. Build each portrait from the
- // FireRed trainer sprite already shipped in assets/ui/frlg/npc (head and torso).
  const gymSceneFile=path.join(dest,'escenas/gimnasios.js');
- let gymScene=await read(gymSceneFile);
- const gymLoop='for(const c of COMBATES)pedir(retratoDe(c),`${retratoDe(c)}.png`)}';
- exactly(gymScene,gymLoop,'gymScene portrait preload');
- const gymMap='{"CAMPER":"camper","HIKER":"hiker","PICNICKER":"picnicker","BLACK BELT":"black_belt","SWIMMER":"swimmer_m_land","SAILOR":"sailor","BEAUTY":"woman_1","FISHERMAN":"fisher","GUITARIST":"rocker","ENGINEER":"scientist","GENTLEMAN":"gentleman","LASS":"lass","AROMA LADY":"woman_1","JUGGLER":"man","TAMER":"cooltrainer_m","NINJA BOY":"youngster","NINJA GIRL":"cooltrainer_f","PSYCHIC":"old_man_1","CHANNELER":"channeler","MEDIUM":"channeler","BURGLAR":"rocket_m","SUPER NERD":"scientist","FIREBREATHER":"hiker","SCIENTIST":"scientist","DRAGON TAMER":"cooltrainer_m","ACE TRAINER":"cooltrainer_f","L:BROCK":"brock","L:MISTY":"misty","L:LT. SURGE":"lt_surge","L:ERIKA":"erika","L:KOGA":"koga","L:SABRINA":"sabrina","L:BLAINE":"blaine","L:CLAIR":"cooltrainer_f","L:LORELEI":"lorelei","L:BRUNO":"bruno","L:AGATHA":"agatha","L:LANCE":"lance","L:LAWRENCE III":"gentleman","L:BLUE":"blue","L:RED":"red_normal"}';
- const gymNew='const MAPA='+gymMap+',arch=c=>MAPA[c.lider?"L:"+c.nombre:c.clase]||"youngster";'+
-  'const hechos=new Set;for(const c of COMBATES){const f=arch(c),k="t2npc-"+f;if(!hechos.has(f)){hechos.add(f);if(!escena.textures.exists(k)&&!enCola(k))l.image(k,"assets/ui/frlg/npc/"+f+".png")}}'+
-  'const armar=()=>{if(escena.textures.exists("t2badges"))for(let k=0;k<=KL;k++){const m=medallaDe(k);if(escena.textures.exists(m))continue;try{const im=escena.textures.get("t2badges").getSourceImage(),i=k>=8?7:k;for(const mono of [false,true]){const cv=escena.textures.createCanvas(mono?m+"-m":m,16,16),cx=cv.getContext();cx.imageSmoothingEnabled=false;cx.drawImage(im,i*16,0,16,16,0,0,16,16);if(mono){cx.globalCompositeOperation="source-atop";cx.fillStyle="rgba(8,12,24,.78)";cx.fillRect(0,0,16,16)}cv.refresh()}}catch{}}for(const c of COMBATES){const k=retratoDe(c),src="t2npc-"+arch(c);if(escena.textures.exists(k)||!escena.textures.exists(src))continue;try{const im=escena.textures.get(src).getSourceImage(),cv=escena.textures.createCanvas(k,16,16),cx=cv.getContext();cx.imageSmoothingEnabled=false;cx.drawImage(im,0,2,16,16,0,0,16,16);cv.refresh()}catch{}}};'+
-  'armar();l.once("complete",armar)}'
- const gymMedals='for(let k=0;k<=KL;k++){const m=medallaDe(k);pedir(m,`${m}.png`);pedir(`${m}-m`,`${m}-m.png`)}';
- exactly(gymScene,gymMedals,'gym medal preload');
- gymScene=gymScene.replace(gymMedals,'if(!escena.textures.exists("t2badges")&&!enCola("t2badges"))l.image("t2badges","assets/ui/frlg/badges.png");');
- gymScene=gymScene.replace(gymLoop,gymNew);
- await fs.writeFile(gymSceneFile,gymScene);
+ await fs.writeFile(gymSceneFile,patchGymScreen(await read(gymSceneFile),exactly));
+ must(await installGymArt(root)>=42,'gym art incomplete');
  // Owner request 2026-12-12: 8-player CPU tournament (offline, no save access).
  const torMenu='{id:"arena",txt:"ARENA",escena:"preparar",ico:"espadas"},{id:"survivors",txt:"SURVIVORS",ico:"llama"}';
  exactly(ti,torMenu,'tournament menu anchor');
