@@ -9,6 +9,7 @@ import {P190_DEXES} from './p190-dexes.mjs';
 import {patchTitleMenuLayout} from './title-menu-layout.mjs';
 import {installCries,patchCryLoader,patchCryVolume} from './install-cries.mjs';
 import {installGymArt,patchGymScreen} from './gym-screen.mjs';
+import {OFFLINE_PATCHES,patchOffline} from './offline-mode.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -792,6 +793,10 @@ if(baseAlpha==='1.4.1'){
  mainJs=mainJs.replace(imp,imp+'import{Torneo}from"./torre2/torneo-scene.js";import{Defesa}from"./torre2/defense-scene.js";import{FxLab}from"./torre2/fx-preview-scene.js";').replace(reg,'Seleccion,JohtoLab,Torneo,Defesa,FxLab,Combate');
  await fs.writeFile(mainFile,mainJs);
  await fs.writeFile(tFile,ti);
+}
+// Whole game playable without account or server (offline-mode.mjs).
+if(baseAlpha==='1.4.1')for(const f of Object.keys(OFFLINE_PATCHES)){
+ const file=path.join(dest,f);await fs.writeFile(file,patchOffline(f,await read(file)));
 }
 // CC0 campaign music (campaign-music/PROVENANCE.json), verified by SHA-256.
 const musicSource='tools/pokearena/campaign-music';
