@@ -556,7 +556,17 @@ for(const {target,content} of newModules)await fs.writeFile(path.join(dest,targe
   const caseAnchor='case"hidroFrancotirador":perfilInteleon(P,h,d);break;';
   const decideAnchor='if(f==="deseo")return decideDeseo(this,yo,s)?u:null;';
   const moveAnchor='it.mx=mm>.15?nx/mm:0;it.my=mm>.15?ny/mm:0}sortearTelas';
+  const saltoAnchor='if(this.ascender(it,r))return it;';
+  const percAnchor='percibir(r){const yo=this.yo,e=yo.escena,t=yo.t,cfg=this.cfg;const dx=r.x-yo.x,dy=r.y-yo.y,';
+  const vistoAnchor='if(r&&!oculto(r))this.vistoEn={x:r.x,y:r.y};';
+  const radAnchor='const rad=s.r.enHumo.h.radio*.6';
+  for(const [part,label] of [[saltoAnchor,'AI ascend'],[percAnchor,'AI percibir'],[vistoAnchor,'AI vistoEn'],[radAnchor,'AI hidden aim']])exactly(iaSource,part,label);
   for(const [part,label] of [[caseAnchor,'AI profile switch'],[decideAnchor,'AI special decisions'],[moveAnchor,'AI movement end']])exactly(iaSource,part,label);
+  iaSource=iaSource
+   .replace(saltoAnchor,saltoAnchor+'{const dj=r&&!r.ko&&this.sentidos?decideSaltos(this,yo,this.sentidos):null;if(dj&&(this.alternaE=!this.alternaE)){it.e=true;it.ax=dj.ax;it.ay=dj.ay;return it}}')
+   .replace(percAnchor,'percibir(r){const yo=this.yo,e=yo.escena,t=yo.t,cfg=this.cfg;const dxy=dobleDe(r)??r;const dx=dxy.x-yo.x,dy=dxy.y-yo.y,')
+   .replace(vistoAnchor,'{const dd=dobleDe(r);if(dd)this.vistoEn={x:dd.x,y:dd.y};else if(r&&!oculto(r))this.vistoEn={x:r.x,y:r.y}}')
+   .replace(radAnchor,'const rad=dobleDe(s.r)?8:s.r.enHumo.h.radio*.6');
   iaSource=iaSource.replace(caseAnchor,'case"monedaPaga":case"desenfreno":case"valhalla":perfilPerrserker(P,h,d);break;'+
    'case"punoIra":case"rabieta":case"espiritu":perfilAnnihilape(P,h,d);break;'+
    'case"tumbaArena":case"mordiscos":case"tormentaArena":perfilKrookodile(P,h);break;'+
@@ -572,9 +582,9 @@ for(const {target,content} of newModules)await fs.writeFile(path.join(dest,targe
    'if(f==="neblina")return decideNeblina(yo,s,u,h,viene);'+decideAnchor)
    .replace(moveAnchor,'it.mx=mm>.15?nx/mm:0;it.my=mm>.15?ny/mm:0;if(plantarse(yo,s)){it.mx=0;it.my=0}}sortearTelas');
   iaSource='import{perfilPerrserker,decideValhalla}from"./torre2/p190/perrserker.js";import{perfilAnnihilape,decideEspiritu}from"./torre2/p190/annihilape.js";'+
-   'import{perfilKrookodile}from"./torre2/p190/krookodile.js";import{perfilKecleon}from"./torre2/p190/kecleon.js";import{perfilChandelure}from"./torre2/p190/chandelure.js";'+
+   'import{perfilKrookodile}from"./torre2/p190/krookodile.js";import{perfilKecleon,dobleDe}from"./torre2/p190/kecleon.js";import{perfilChandelure}from"./torre2/p190/chandelure.js";'+
    'import{perfilMamoswine,decideNeblina}from"./torre2/p190/mamoswine.js";import{perfilGoodra}from"./torre2/p190/goodra.js";'+
-   'import{perfilNinetales,decideAura}from"./torre2/p190/ninetales.js";import{perfilMimikyu,decideMuneco}from"./torre2/p190/mimikyu.js";'+
+   'import{perfilNinetales,decideAura,decideSaltos}from"./torre2/p190/ninetales.js";import{perfilMimikyu,decideMuneco}from"./torre2/p190/mimikyu.js";'+
    'import{plantarse}from"./torre2/p190/engine.js";'+iaSource;
   await fs.writeFile(iaFile,iaSource);
  }
@@ -610,6 +620,8 @@ for(const {target,content} of newModules)await fs.writeFile(path.join(dest,targe
 }
 await fs.writeFile(path.join(dest,'habilidades.js'),skillUpdate);
 await fs.writeFile(path.join(dest,'paquetes.js'),packsPatched);
+{const hudAnchor='this.salto-19-k2*7';exactly(fighter,hudAnchor,'status icon row');
+ fighter='import{iraVisible,ALZA_IRA}from"./torre2/p190/ira.js";'+fighter.replace(hudAnchor,'this.salto-19-(iraVisible(this)?ALZA_IRA:0)-k2*7');}
 fighter+='\nimport{installP190Engine}from"./torre2/p190/engine.js";installP190Engine(Luchador);\n';
 await fs.writeFile(path.join(dest,'luchador.js'),fighter);
 await fs.writeFile(path.join(dest,'escenas/titulo.js'),title);
