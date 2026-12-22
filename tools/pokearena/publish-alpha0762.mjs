@@ -10,6 +10,7 @@ import {patchTitleMenuLayout} from './title-menu-layout.mjs';
 import {installCries,patchCryLoader,patchCryVolume} from './install-cries.mjs';
 import {installGymArt,patchGymScreen} from './gym-screen.mjs';
 import {OFFLINE_PATCHES,patchOffline} from './offline-mode.mjs';
+import {installBossScripts} from './boss-scripts.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -767,6 +768,7 @@ if(baseAlpha==='1.4.1'){
  const gymSceneFile=path.join(dest,'escenas/gimnasios.js');
  await fs.writeFile(gymSceneFile,patchGymScreen(await read(gymSceneFile),exactly));
  must(await installGymArt(root)>=42,'gym art incomplete');
+ must(await installBossScripts(root)===5,'boss scripts incomplete');
  // Owner request 2026-12-12: 8-player CPU tournament (offline, no save access).
  const torMenu='{id:"arena",txt:"ARENA",escena:"preparar",ico:"espadas"},{id:"survivors",txt:"SURVIVORS",ico:"llama"}';
  exactly(ti,torMenu,'tournament menu anchor');
