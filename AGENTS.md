@@ -51,6 +51,13 @@ Este é o **Pokémon Torre 2**. Nunca misturar com Pokémon Torre 1. Antes de ca
 
 - **Comando do usuário `continue` / `Continue este chat`:** abrir a [FILA DE CONTINUIDADE T01–T31](docs/FILA-CONTINUE-SCRIPT-MESTRE.md), conferir o HEAD, os PRs concorrentes e começar o primeiro item ainda não validado e não bloqueado. O usuário já autorizou o Script Mestre; não pedir aval a cada patch. Para cada lote, executar o que for possível de forma concreta, testar, integrar/publicar somente quando validado, e registrar evidências e pendências na fila e no controle das 37 seções. A numeração T01–T31 é operacional, distinta das 37 seções do Script Mestre. Nunca marcar um item como completo com base apenas em código escrito ou um fixture.
 
+## Padrão de entrega pedido pelo dono (22/12/2026)
+
+- O dono pede uma vez; o agente faz, confere e publica no mesmo trabalho, sem pedir aval a cada passo já autorizado.
+- Conferir no jogo real, não só em testes: abrir no Chromium, olhar as capturas e jogar partidas completas CPU x CPU (cena `batalla`, jogadores com `disp:'cpu'`) com todos os Pokémon afetados.
+- Depois do merge, verificar o commit servido pelo GitHub Pages antes de dizer que está pronto.
+- Relatar curto, em português: o que mudou, o que foi conferido e o que não foi. Corrigir abertamente qualquer afirmação anterior errada.
+
 ## Skills instaladas localmente (31/10/2026)
 
 - A pasta `.agents/skills/` contém as skills `find-skills`, `playwright-cli`, `phaser-core` e `performance-optimization`, incluindo suas referências locais e licenças. Usar **somente a skill necessária** para o escopo; consultar `.agents/skills/README.md`.
