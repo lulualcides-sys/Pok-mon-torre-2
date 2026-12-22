@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {autoBattleAllowed,manualFighterControl,installAutoBattle,bindAutoBattleToScene,
+import {LEAGUE_AUTO_TACTICAL,autoBattleAllowed,manualFighterControl,installAutoBattle,bindAutoBattleToScene,
  CAMPAIGN_AUTO_OFFENSIVE,campaignAutoProfile,pressureCampaignAutoInput,tuneCampaignAutoBrain,
  chooseCampaignAutoWeatherInput,pressureCampaignAutoSkillInput,livingCampaignOpponent}
  from '../tools/pokearena/torre2-auto-battle.js';
@@ -67,7 +67,8 @@ test('AUTO switches input to the original native AI and back without editing att
  assert.equal(state.enabled,true);assert.equal(state.label.text,'AUTO ✓');
  const auto=control.leer(.033);
  assert.equal(aiCalls,1);assert.equal(dtUsed,.033);
- assert.deepEqual(auto,{mx:1,my:0,ax:55,ay:60,lmb:true,mega:false});
+ assert.equal(auto.mega,true,'Owner 2026-12-22: AUTO evolves outside Kanto');
+ assert.deepEqual({...auto,mega:false},{mx:1,my:0,ax:55,ay:60,lmb:true,mega:false});
  assert.equal(control.l.cd.lmb,0,'Never bypass move cooldown');
  s.fase='intro';assert.deepEqual(control.leer(.016),{mx:0,my:0,ax:0,ay:0,lmb:false});
  s.fase='lucha';s.pausado=true;
@@ -215,8 +216,8 @@ test('Only Kanto campaign AUTO gets above-Hard offensive parameters without buff
  bindAutoBattleToScene(OriginalArena,NativeBrain);
  const k=new Kanto(),a=new OriginalArena();
  k.create();a.create();
- assert.deepEqual(tiers,[CAMPAIGN_AUTO_OFFENSIVE,'normal'],
-  'Campaign uses offensive native tactics; original Arena remains normal');
+ assert.deepEqual(tiers,[CAMPAIGN_AUTO_OFFENSIVE,LEAGUE_AUTO_TACTICAL],
+  'Campaign keeps its own tactics; every other mode plays like League (owner 2026-12-22)');
  assert.strictEqual(campaignAutoProfile(k),CAMPAIGN_AUTO_OFFENSIVE);
  assert.equal(campaignAutoProfile(a),'normal');
  assert.equal(CAMPAIGN_AUTO_OFFENSIVE.ventaja,1,

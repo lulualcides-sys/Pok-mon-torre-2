@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cryFiles,patchCryLoader,FORM_CRIES,isAudio} from '../tools/pokearena/install-cries.mjs';
+import {cryFiles,patchCryLoader,FORM_CRIES,isAudio,patchCryVolume} from '../tools/pokearena/install-cries.mjs';
 test('one cry per species plus the forms with their own',()=>{
  const f=Object.fromEntries(cryFiles(['0006','0006-0001','0006-shinyt2','0979','0052-0002']));
  assert.equal(f['0006'],6);assert.equal(f['0979'],979);assert.equal(f['0052-0002'],10161);
@@ -17,4 +17,10 @@ test('accepts Ogg and MP3, refuses error pages',()=>{
  const f=h=>Buffer.concat([Buffer.from(h),Buffer.alloc(2000)]);
  assert.ok(isAudio(f('OggS')));assert.ok(isAudio(f([0xff,0xfb,0x94])));assert.ok(isAudio(f('ID3')));
  assert.ok(!isAudio(f('<!DOCTYPE html>')));assert.ok(!isAudio(Buffer.from('OggS')));
+});
+test('cries play at half the volume the client asks for',()=>{
+ const src='function grito(n,x,opciones={}){sfx(n,{pan:Math.max(-1,Math.min(1,(x-320)/400)),...opciones});return true}';
+ const vols=[];const grito=new Function('sfx',patchCryVolume(src)+';return grito')((n,o)=>vols.push(o.vol));
+ grito('a',320,{vol:.9});grito('a',320,{vol:.8});grito('a',320);
+ assert.deepEqual(vols,[.45,.4,.5]);assert.throws(()=>patchCryVolume('x'));
 });

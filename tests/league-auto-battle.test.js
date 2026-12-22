@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
- isLeagueAutoBattle,autoBattleAllowed,LEAGUE_AUTO_TACTICAL,
+ isLeagueAutoBattle,isEvolvingAutoBattle,autoBattleAllowed,LEAGUE_AUTO_TACTICAL,
  tuneLeagueAutoBrain,improveLeagueAutoInput,wobbuffetAutoInput,bindWobbuffetCpuAI,installAutoBattle
 } from '../tools/pokearena/torre2-auto-battle.js';
 
@@ -75,7 +75,7 @@ test('League native brain is tactical without damage/stat bonuses or mutation of
  assert.equal(LEAGUE_AUTO_TACTICAL.error,0);
  assert.equal('dano' in LEAGUE_AUTO_TACTICAL,false);
  const untouched={c:{pBasico:.6}};
- tuneLeagueAutoBrain(fixture({modo:'arena'}),untouched);
+ tuneLeagueAutoBrain(fixture({modo:'cpu',torre2:{kind:'campaign'}}),untouched);
  assert.equal(untouched.c.pBasico,.6);
 });
 
@@ -163,16 +163,20 @@ test('League tactics respect cooldown, energy, native dodge, attack and immunity
  assert.equal(result.q,undefined);
 });
 
-test('Other Arena/CPU automatic inputs still suppress EVO and stay manual by default',()=>{
+test('Every offline mode evolves in AUTO but starts manual; Kanto never evolves',()=>{
  for(const modo of ['arena','cpu','entreno']){
   const s=fixture({modo}),p=s.controles[0].l;
   p.puedeEvolucionar=true;
   const state=installAutoBattle(s,()=>({leer:()=>({mega:true,lmb:true})}));
   assert.equal(state.enabled,false,modo);
   state.zone.handlers.get('pointerdown')(null,null,null,{stopPropagation(){}});
-  assert.equal(s.controles[0].leer(.016).mega,false,modo);
+  assert.equal(s.controles[0].leer(.016).mega,true,modo);
   s.handlers.get('shutdown')();
  }
+ const k=fixture({modo:'cpu',torre2:{kind:'campaign'}});
+ k.controles[0].l.puedeEvolucionar=true;
+ installAutoBattle(k,()=>({leer:()=>({mega:true,lmb:true})}));
+ assert.equal(k.controles[0].leer(.016).mega,false);
 });
 
 test('Wobbuffet League and CPU automatic battle can cast reactive actual moves',()=>{
@@ -223,4 +227,28 @@ test('enemy native IA chooses Wobbuffet counters only offline; manual control un
  assert.strictEqual(s.controles[0].leer,before,'Player controls not modified');
  const online=fixture({modo:'online'});
  assert.equal(bindWobbuffetCpuAI(online),0);
+});
+
+test('Tournament and Gym AUTO evolve like League; gyms still start in manual',()=>{
+ for(const [extra,on] of [[{torneo:{ronda:0}},true],[{gimnasio:{rival:'brock-1'}},false]]){
+  const s=fixture({modo:'cpu',...extra});
+  assert.equal(isLeagueAutoBattle(s),true);
+  const state=installAutoBattle(s,()=>({leer:()=>({mx:0,my:0,lmb:true,mega:false})}));
+  assert.equal(state.enabled,on);
+  state.enabled=true;
+  s.luchadores[0].puedeEvolucionar=true;
+  const out=s.controles[0].leer(1/60);
+  assert.equal(out.mega,true);assert.equal(out.lmb,false);
+ }
+ assert.equal(isLeagueAutoBattle(fixture({modo:'cpu',torneo:{},torre2:{kind:'campaign'}})),false);
+});
+
+test('PvP never evolves by AUTO; multi-fighter fields keep the native input',()=>{
+ for(const modo of ['online','versus','demo','replay'])
+  assert.equal(isEvolvingAutoBattle(fixture({modo})),false,modo);
+ const s=fixture({modo:'arena'}),p=s.luchadores[0];s.luchadores.push(fighter('onix'));
+ const calm={mx:0,my:0,lmb:false};
+ assert.equal(improveLeagueAutoInput(s,p,calm),calm);
+ p.puedeEvolucionar=true;
+ assert.equal(improveLeagueAutoInput(s,p,calm).mega,true);
 });
