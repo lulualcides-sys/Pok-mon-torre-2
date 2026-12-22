@@ -330,6 +330,37 @@ export function wobbuffetAutoInput(scene,actor,input){
  return {...input,lmb:slot==='lmb',rmb:slot==='rmb',
   q:slot==='q',e:slot==='e',ax:foe.x,ay:foe.y};
 }
+// Owner 2026-12-22: AUTO also swaps Pokémon. It uses the SAME request as the
+// player's swap key (Equipo.pedir): 25 s recharge, next living member, normal
+// recall animation. Native CPU rules plus a type matchup the CPU ignores.
+const memberTypes=m=>(m?.etapa>0?m.def?.evoluciones?.[m.etapa-1]?.tipos:null)||m?.def?.tipos||[];
+const bestHit=(from,to)=>!from.length||!to.length?1:Math.max(...from.map(t=>gen3Effectiveness(t,to)));
+export const matchupEdge=(mine,foe)=>Math.max(.25,bestHit(mine,foe))/Math.max(.25,bestHit(foe,mine));
+export function autoSwapReason(scene,actor,ai=null){
+ const team=scene?.equipo,side=actor?.lado;
+ if(!isEvolvingAutoBattle(scene)||scene.fase!=='lucha'||scene.pausado||
+    typeof team?.puedeCambiar!=='function'||!team.puedeCambiar(side)||
+    !(Number(actor.hp)>0)||!(Number(actor.hpMax)>0))return null;
+ const next=team.miembros?.[side]?.[team.siguiente(side)];
+ if(!next||next.ko)return null;
+ const hp=actor.hp/actor.hpMax,nextHp=next.hp==null?1:next.hp/next.hpMax;
+ // Leave the field just before an incoming ULT lands, like the native CPU.
+ if(hp<.75&&nextHp>=.3&&ai?.ultiEncima?.())return 'ulti';
+ if(actor.accion||actor.dash)return null;
+ const foe=actor.rival;
+ if(!foe||foe.ko||!(Number(foe.hp)>0))return null;
+ const foeHp=foe.hp/foe.hpMax;
+ if(foeHp<.2&&foeHp<hp)return null; // finish it instead
+ if(hp<.3&&nextHp>hp+.3)return 'rescate';
+ if(!scene.prorroga&&hp<.2&&nextHp>.41)return 'descanso';
+ // Type swap only when it clearly pays: never give up a Mega, a ready ULT or
+ // evolution, nor bring in somebody hurt or less evolved.
+ if(actor.mega||actor.puedeMega||actor.puedeEvolucionar||actor.ultiLista||
+    nextHp<.6||(next.etapa??0)<(actor.etapa??0))return null;
+ const types=foe.tipos||[];
+ return matchupEdge(memberTypes(next),types)>=matchupEdge(actor.tipos||[],types)*2&&
+  matchupEdge(actor.tipos||[],types)<1?'tipo':null;
+}
 export function improveLeagueAutoInput(scene,actor,input){
  if(!isEvolvingAutoBattle(scene)||scene?.fase!=='lucha'||scene.pausado||
     scene.__torre2Changing||!actor||!input||typeof input!=='object'||
@@ -431,7 +462,7 @@ export function installAutoBattle(scene,makeNativeAI){
   autoOpponent:livingCampaignOpponent(scene,original.l),
   autoOpponentSpecies:fighterSpecies(livingCampaignOpponent(scene,original.l)),
   diagnostics:{reads:0,playerRebinds:0,foeRebinds:0,
-   nativeNoInput:0,assistedBasicFrames:0,assistedChaseFrames:0,
+   swaps:{},nativeNoInput:0,assistedBasicFrames:0,assistedChaseFrames:0,
    assistedSkillFrames:0,suppressedWeatherFrames:0},
   button:null, label:null, zone:null,cleaned:false};
  if(typeof state.ai?.leer!=='function')throw Error('Native Poké Arena IA missing');
@@ -445,7 +476,7 @@ export function installAutoBattle(scene,makeNativeAI){
   // cooldowns, damage, energy and every approved move/VFX.
   const fighter=original.l;
   const foe=livingCampaignOpponent(scene,fighter);
-  if(scene.datos?.torre2||isLeagueAutoBattle(scene)){
+  if(scene.datos?.torre2||isLeagueAutoBattle(scene)||scene.equipo){
    const species=fighterSpecies(fighter),foeSpecies=fighterSpecies(foe);
    const playerChanged=fighter!==state.autoActor||species!==state.autoSpecies;
    const foeChanged=isDuel(scene)&&
@@ -466,6 +497,8 @@ export function installAutoBattle(scene,makeNativeAI){
   // Keep a bounded in-memory diagnostic for real browser failures. Frame
   // counts are NOT hit counts or proof of damage. No console spam/log arrays.
   const stats=state.diagnostics;stats.reads++;
+  const swap=autoSwapReason(scene,fighter,state.ai);
+  if(swap&&scene.equipo.pedir(fighter.lado))stats.swaps[swap]=(stats.swaps[swap]||0)+1;
   const step=Number(dt);
   const it=state.ai.leer(Number.isFinite(step)&&step>0?Math.max(.001,Math.min(.10,step)):1/60);
   if(!it||typeof it!=='object'){

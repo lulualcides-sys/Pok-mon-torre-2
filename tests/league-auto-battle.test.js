@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
- isLeagueAutoBattle,isEvolvingAutoBattle,autoBattleAllowed,LEAGUE_AUTO_TACTICAL,
+ autoSwapReason,isLeagueAutoBattle,isEvolvingAutoBattle,autoBattleAllowed,LEAGUE_AUTO_TACTICAL,
  tuneLeagueAutoBrain,improveLeagueAutoInput,wobbuffetAutoInput,bindWobbuffetCpuAI,installAutoBattle
 } from '../tools/pokearena/torre2-auto-battle.js';
 
@@ -251,4 +251,35 @@ test('PvP never evolves by AUTO; multi-fighter fields keep the native input',()=
  assert.equal(improveLeagueAutoInput(s,p,calm),calm);
  p.puedeEvolucionar=true;
  assert.equal(improveLeagueAutoInput(s,p,calm).mega,true);
+});
+
+const withTeam=(options={},next={})=>{
+ const s=fixture(options);let asked=0;
+ const reserve={def:{id:'x',tipos:['NORMAL']},etapa:0,hp:null,hpMax:null,ko:false,...next};
+ s.equipo={miembros:[[{},reserve]],siguiente:()=>1,ready:true,
+  puedeCambiar(){return this.ready},pedir(){asked++;this.ready=false;return true}};
+ return {s,p:s.luchadores[0],foe:s.luchadores[1],asked:()=>asked};
+};
+test('AUTO swaps through the native request once, only when recharged and never in Kanto',()=>{
+ const t=withTeam({modo:'cpu',torneo:{}});t.p.hp=20;t.foe.hp=90;
+ const state=installAutoBattle(t.s,()=>({leer:()=>({mx:0,my:0})}));
+ t.s.controles[0].leer(.016);t.s.controles[0].leer(.016);
+ assert.equal(t.asked(),1);assert.deepEqual(state.diagnostics.swaps,{rescate:1});
+ t.s.equipo.ready=true;state.enabled=false;t.s.controles[0].leer(.016);
+ assert.equal(t.asked(),1,'Manual play never swaps by itself');
+ const k=withTeam({modo:'cpu',torre2:{kind:'campaign'}});k.p.hp=20;
+ assert.equal(autoSwapReason(k.s,k.p),null);
+});
+test('AUTO swap decisions: finish weak foes, dodge ULTs, respect types and Megas',()=>{
+ const t=withTeam({modo:'liga'});
+ assert.equal(autoSwapReason(t.s,t.p),null,'Healthy and advantaged: stay');
+ t.p.hp=25;t.foe.hp=10;
+ assert.equal(autoSwapReason(t.s,t.p),null,'Finish it');
+ t.p.hp=60;t.foe.hp=90;
+ assert.equal(autoSwapReason(t.s,t.p,{ultiEncima:()=>({})}),'ulti');
+ const w=withTeam({modo:'liga'},{def:{id:'bulbasaur',tipos:['GRASS']}});
+ w.p.tipos=['FIRE'];w.foe.tipos=['WATER'];
+ assert.equal(autoSwapReason(w.s,w.p),'tipo');
+ w.p.mega=true;assert.equal(autoSwapReason(w.s,w.p),null,'Never waste a Mega');
+ w.p.mega=false;w.p.etapa=2;assert.equal(autoSwapReason(w.s,w.p),null,'Not for a less evolved one');
 });
