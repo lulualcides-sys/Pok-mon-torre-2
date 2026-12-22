@@ -2,7 +2,7 @@
  * installed on the base Luchador prototype. Ports the equivalent luchador.js call sites of 1.9.0
  * without rewriting the base class. Only acts on fighters whose forma carries the 1.9.0 fields. */
 import * as vfx from "../../vfx.js";
-import {ganarIra,vivirIra,factorIra,pintarIra} from "./ira.js";
+import {ganarIra,vivirIra,factorIra,pintarIra,celdasDe} from "./ira.js";
 import {sangrar,apilar,vigilarPilas,congelar} from "./pilas.js";
 import {frenesi,sangreVikinga,romperDefensas,chupaVida,resiste,bufar,alargarFuror} from "./perrserker.js";
 import {noCae} from "./annihilape.js";
@@ -109,4 +109,10 @@ function golpeDado(l,objetivo,g,h){
   l.hp=Math.min(l.hpMax,l.hp+h*roba*(l.mods?.curas??1));
   if(!l.escena.sim)vfx.textoFlotante(l.escena,l.x,l.y-l.alto-12,`+${Math.max(1,Math.round(h*roba))}`,{color:"#86efac"});
  }
+}
+// Vikavolt battery AI: stand still while charging when nothing threatens (1.9.0 vikavolt.js).
+export function plantarse(luchador,ctx){
+ const ira=luchador.forma?.ira;
+ return ira?.clase!=="bateria"||ira.quieto==null||celdasDe(luchador)>=(ira.tramos??3)||!ctx.r||ctx.r.ko||ctx.d<150||luchador.hp<luchador.hpMax*.3
+  ?false:!ctx.amenazas.some(t=>t.t<.9);
 }
