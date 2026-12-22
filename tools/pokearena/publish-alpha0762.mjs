@@ -4,6 +4,8 @@
  * keeps the official client, credited art, saves and approved VFX, and the
  * pre-overlay module tree as a rollback sibling. Refuses drift.
  */
+import {patchP190Skills,patchP190Fighter,patchP190Ai} from './p190-engine-patches.mjs';
+import {P190_DEXES} from './p190-dexes.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -215,7 +217,10 @@ const packAnchor='const paqueteDe=ruta=>{const dex=ruta.split("/")[0];';
 exactly(packs,packAnchor,'native PMD package routing');
 const looseDex=['0467','0236','0237','0171','0198','0212'];
 const packageOverride='if(["0467","0236","0237","0212"].includes(dex)||'+
- '(["0171","0198"].includes(dex)&&/\\/Idle-Anim\\.png$/.test(ruta)))return null;';
+ '(["0171","0198"].includes(dex)&&/\\/Idle-Anim\\.png$/.test(ruta)))return null;'+
+ // New 1.9.0 species: loose SpriteCollab files. Without this their portrait.png was looked up in the
+ // common pack, which lacks them: black HUD icons, no icon change on evolution, empty results rows.
+ 'if('+JSON.stringify(P190_DEXES)+'.includes(dex))return null;';
 const packsPatched=packs.replace(packAnchor,packAnchor+packageOverride);
 
 // In this exact Alpha 0.71.3 snapshot the native Eevee has two obsolete
@@ -279,6 +284,8 @@ guardedSkills=guardedSkills.replace(rielAnchor,'}else if(trazo==="riel"){pintarR
 const p190Import='import{registerP190}from"./torre2/p190/bridge.js";import{pintarRiel}from"./torre2/p190/railgun.js";';
 const p190Call='registerP190(FORMAS,{dash,golpe,asistir,paredesActivas,cortarProyectiles,paredEntre,golpearParedes,sueloAgrietado,soltarRayo,PINTORES_CHORRO,PINTORES_PROYECTIL});';
 guardedSkills=guardedSkills.replace(p190Anchor,p190Anchor+p190Call);
+// 1.9.0 options of the shared forms (hammer, parry, dash auras, weather forms, fear/charm).
+guardedSkills=patchP190Skills(guardedSkills,exactly);
 // Mega Darkrai painters (1.9.0 PINTORES_CHORRO / PINTORES_PROYECTIL hooks in Proyectil and Chorro).
 {
  const rep=(label,from,to)=>{exactly(guardedSkills,from,label);guardedSkills=guardedSkills.replace(from,to)};
@@ -603,7 +610,7 @@ for(const {target,content} of newModules)await fs.writeFile(path.join(dest,targe
    'import{perfilMamoswine,decideNeblina}from"./torre2/p190/mamoswine.js";import{perfilGoodra}from"./torre2/p190/goodra.js";'+
    'import{perfilNinetales,decideAura,decideSaltos}from"./torre2/p190/ninetales.js";import{perfilMimikyu,decideMuneco}from"./torre2/p190/mimikyu.js";'+
    'import{plantarse}from"./torre2/p190/engine.js";import{aOscuras,plumaPara,perfilEclipse}from"./torre2/p190/megadarkrai.js";'+iaSource;
-  await fs.writeFile(iaFile,iaSource);
+  await fs.writeFile(iaFile,patchP190Ai(iaSource,exactly));
  }
  const sheets=JSON.parse(await read(p190Dir+'hojas-new.json'));
  const vfxFile=path.join(dest,'vfx.js');
@@ -629,14 +636,6 @@ for(const {target,content} of newModules)await fs.writeFile(path.join(dest,targe
  vfxSource=vfxSource.replace(anchor,Object.entries(texturas).map(([k,v])=>JSON.stringify(k)+':'+JSON.stringify(v)).join(',')+','+anchor);
  await fs.writeFile(vfxFile,vfxSource);
 }
-// HUD portrait must follow evolutions even when the evolved portrait is not loaded yet (lazy loader in p190/engine.js).
-{
- const hudFile=path.join(dest,'hud.js');
- let hud=await read(hudFile);
- const anchor='if(e.textures.exists(`retrato-${l.dex}`))lado.retrato.setTexture(`retrato-${l.dex}`)';
- exactly(hud,anchor,'HUD portrait refresh');
- await fs.writeFile(hudFile,hud.replace(anchor,'lado.retrato.setTexture(`retrato-${l.dex}`)'));
-}
 // Owner request (2026-11-19/20): no news on screen. The base client mounts a
 // sliding NEWS side tab (noticias.js) and a patch-notes popup (comunicado.js)
 // from main.js; neither is started in the published copy.
@@ -655,6 +654,7 @@ for(const {target,content} of newModules)await fs.writeFile(path.join(dest,targe
 }
 await fs.writeFile(path.join(dest,'habilidades.js'),skillUpdate);
 await fs.writeFile(path.join(dest,'paquetes.js'),packsPatched);
+fighter=patchP190Fighter(fighter,exactly);
 {const hudAnchor='this.salto-19-k2*7';exactly(fighter,hudAnchor,'status icon row');
  fighter='import{iraVisible,ALZA_IRA}from"./torre2/p190/ira.js";'+fighter.replace(hudAnchor,'this.salto-19-(iraVisible(this)?ALZA_IRA:0)-k2*7');}
 fighter+='\nimport{installP190Engine}from"./torre2/p190/engine.js";installP190Engine(Luchador);\n';

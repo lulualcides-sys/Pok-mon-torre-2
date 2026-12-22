@@ -7,18 +7,20 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import {JOHTO_100_ROWS} from "./torre2-johto-100-data.js";
 import {NEW_190_ROWS} from "./torre2-new-190-data.js";
+import {P190_DEXES,P190_FORM_DEXES,P190_EXTRA_ANIMS,P190_MEASURES} from "./p190-dexes.mjs";
 export const JOHTO_SPRITECOLLAB_COMMIT="bbed4cdf28546e18df6f821d78853d54e1e64b56";
 const ROOT="https://raw.githubusercontent.com/PMDCollab/SpriteCollab/"+JOHTO_SPRITECOLLAB_COMMIT+"/";
 const ACTIONS=["Idle","Walk","Attack","Shoot","Charge","Hurt","Faint",
  "Hop","Swing","Double","Rotate","Pose","Strike","SpAttack","Emit"];
 const nDex=id=>String(id).padStart(4,"0");
 // Add original PMDCollab Gen-IV Magmortar art without replacing native client sprites.
-const ALL_SPRITE_ROWS=[...JOHTO_100_ROWS,[467,"magmortar"],...NEW_190_ROWS];
+const ALL_SPRITE_ROWS=[...JOHTO_100_ROWS,[467,"magmortar"],...NEW_190_ROWS,
+ ...P190_FORM_DEXES.map(d=>[d,"form"])]; // Castform weather forms
 // Forms use "0052-0002" locally and "0052/0002" in SpriteCollab.
-const kOf=row=>row[1]==="meowth-galar"?"0052-0002":nDex(row[0]);
+const kOf=row=>row[1]==="form"?row[0]:row[1]==="meowth-galar"?"0052-0002":nDex(row[0]);
 const sc=p=>p.replace(/^(\d{4})-(\d{4})/,"$1/$2");
 const tag=(source,name)=>source.match(new RegExp("<"+name+">([\\s\\S]*?)<\\/"+name+">"))?.[1]?.trim()||"";
-function animations(xml,dex){
+function animations(xml,dex,extra=[]){
  const anims={};const blocks=[...xml.matchAll(/<Anim>([\s\S]*?)<\/Anim>/g)];
  const descriptions=new Map();
  for(const match of blocks){
@@ -32,7 +34,7 @@ function animations(xml,dex){
     returnFrame:tag(block,"ReturnFrame")?Number(tag(block,"ReturnFrame")):-1
   });
  }
- for(const name of ACTIONS){
+ for(const name of [...ACTIONS,...extra.filter(n=>!ACTIONS.includes(n))]){
   let src=descriptions.get(name);
   if(!src)continue;
   let real=name,depth=0;
@@ -135,6 +137,29 @@ export async function installJohtoSpriteCollabAssets(site,{
   await fs.mkdir(path.dirname(job.file),{recursive:true});
   await fs.writeFile(job.file,bytes);
   totalBytes+=bytes.length;totalPNG++;
+ });
+ // 1.9.0 species: the native kits also use MultiStrike, Appeal, RearUp, Twirl... Additive only.
+ const extraJobs=[];
+ await pool(P190_DEXES,Math.min(concurrency,12),async dex=>{
+  const own=manifest[dex];
+  if(!own?.anims)throw Error("1.9.0 sprite entry missing: "+dex);
+  const all=animations((await load(ROOT+"sprite/"+sc(dex)+"/AnimData.xml")).toString("utf8"),dex,P190_EXTRA_ANIMS);
+  for(const name of P190_EXTRA_ANIMS)if(all[name]&&!own.anims[name]?.file)extraJobs.push({dex,name,info:all[name]});
+  const m=P190_MEASURES[dex];
+  if(m)Object.assign(own,{feet:m[0],head:m[1],width:m[2]});
+ });
+ const fetched=new Map();
+ await pool(extraJobs,concurrency,async ({dex,name,info})=>{
+  const file=path.join(root,info.file);
+  if(!fetched.has(info.file))fetched.set(info.file,(async()=>{
+   if(await fs.stat(file).catch(()=>null))return true;
+   const bytes=await load(ROOT+"sprite/"+sc(info.file),false);
+   if(!bytes)return false;
+   await fs.mkdir(path.dirname(file),{recursive:true});
+   await fs.writeFile(file,bytes);totalBytes+=bytes.length;totalPNG++;
+   return true;
+  })());
+  if(await fetched.get(info.file))manifest[dex].anims[name]={...info};
  });
  for(const row of missing){
   const dex=kOf(row),m=manifest[dex];

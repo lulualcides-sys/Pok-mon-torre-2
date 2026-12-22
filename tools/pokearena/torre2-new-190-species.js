@@ -33,8 +33,9 @@ export function addNew190Species(original){
  // Original P2 species are never touched; a Torre-added (non-native) copy of the
  // same id/dex is replaced so its kit matches the base exactly.
  const nativeIds=new Set(),nativeDex=new Set();
+ // Jirachi is retired ("desactivado") in the 1.4.1 roster and released in 1.9.0: it counts as new.
  for(const p of original){
-  if(p.torre2ArenaAdded)continue;
+  if(p.torre2ArenaAdded||p.desactivado===true)continue;
   for(const x of [p,...(p.evoluciones||[])]){nativeIds.add(canon(x.id||x.nombre));const d=String(x.dex||"");if(d)nativeDex.add(d.padStart(4,"0"))}
  }
  const added=[];
@@ -45,7 +46,7 @@ export function addNew190Species(original){
   const dexes=[root,...(root.evoluciones||[])].map(x=>String(x.dex||"").padStart(4,"0"));
   if(nativeIds.has(canon(root.id))||dexes.some(d=>nativeDex.has(d)))continue;
   const merged={...structuredClone(root),torre2New190:true,torre2ArenaAdded:true,torre2ArenaRegion:"POKEARENA190"};
-  const at=original.findIndex(p=>p.torre2ArenaAdded&&canon(p.id)===canon(root.id));
+  const at=original.findIndex(p=>(p.torre2ArenaAdded||p.desactivado===true)&&canon(p.id)===canon(root.id));
   if(at>=0)original[at]=merged;else added.push(merged);
  }
  return added;

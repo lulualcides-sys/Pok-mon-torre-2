@@ -11,6 +11,7 @@ import {abrigo,vigilarManto} from "./mamoswine.js";
 import {cambiarColor,tiposColor,tinteColor} from "./kecleon.js";
 import {vigilarTrapo} from "./mimikyu.js";
 import {climaCastform} from "./castform.js";
+const GUIA_LIBRE=1.5;
 const wrapGetter=(proto,name,make)=>{
  const d=Object.getOwnPropertyDescriptor(proto,name);
  if(!d?.get)return;
@@ -25,6 +26,38 @@ export function installP190Engine(Luchador){
  proto.ponerEstado=function(s,t,i){
   if(this.est?.furor&&resiste(this,s))return;
   return ponerEstado.call(this,s,t,i);
+ };
+
+ // Fear (walk away) and charm (walk towards): 1.9.0 luchador.js asustar / encantar / guiaForzada.
+ const aviso=(l,texto,color)=>vfx.textoFlotante(l.escena,l.x,l.y-l.alto-20,texto,{color,dur:900,sube:10,retraso:80});
+ proto.asustar=function(dur,de){
+  if(this.t<(this.guiaLibre??0)||!de)return;
+  aviso(this,"TERRIFIED!","#c4b5fd");
+  this.ponerEstado("miedo",dur,{x:de.x,y:de.y});
+  this.guiaLibre=this.t+dur+GUIA_LIBRE;this.cortarAccion();
+ };
+ proto.encantar=function(s,de){
+  if(this.t<(this.guiaLibre??0)||!de)return;
+  aviso(this,"CHARMED!","#f9a8d4");
+  this.ponerEstado("encanto",s.dur,{vel:s.vel??.6,de});
+  this.guiaLibre=this.t+s.dur+GUIA_LIBRE;this.cortarAccion();
+ };
+ proto.guiaForzada=function(){
+  const miedo=this.est.miedo,encanto=this.est.encanto;
+  if(!miedo&&!encanto)return null;
+  const a=miedo??(encanto.de&&!encanto.de.ko?encanto.de:null);
+  if(!a)return{mx:0,my:0};
+  const s=miedo?-1:1,dx=(a.x-this.x)*s,dy=(a.y-this.y)*s,d=Math.hypot(dx,dy);
+  if(!miedo&&d<16)return{mx:0,my:0};
+  const v=miedo?.8:encanto.vel??.6;
+  return d<1?{mx:v,my:0}:{mx:dx/d*v,my:dy/d*v};
+ };
+ // Sucker Punch: a punished hit shortens the cooldown.
+ const acierto=proto.acierto;
+ proto.acierto=function(d,g,v){
+  const cd=g.castigado&&this.kit?.[g.slot]?.castigaCd;
+  if(cd&&this.cd[g.slot]>cd)this.cd[g.slot]=cd;
+  return acierto.call(this,d,g,v);
  };
 
  const update=proto.update;
@@ -74,6 +107,9 @@ export function installP190Engine(Luchador){
    if(fuente.forma?.ira?.mult)dano*=factorIra(fuente);
    if(fuente.forma?.berserk)dano*=sangreVikinga(fuente);
   }
+  const conPila=c=>!!c&&!!(this.est[c.pila]||this.est.volatil);
+  if(!g.puro&&conPila(g.masSi))dano*=g.masSi.mult;
+  const aturdeSi=conPila(g.aturdeSi);
   if(dano!==g.dano)g={...g,dano};
   const aguante=this.est.aguante,antes=this.hp,
    inmortal=this.inmortal;
@@ -81,6 +117,12 @@ export function installP190Engine(Luchador){
   let res;
   try{res=recibir.call(this,fuente,g)}finally{if(aguante&&externo)this.inmortal=inmortal}
   const h=antes-this.hp;
+  if(!this.ko&&res!=="miss"&&res!=="bloqueo"&&res!=="nada"){
+   if(g.defRota){if(!this.est.defBaja)aviso(this,"DEF DOWN","#fdba74");this.ponerEstado("defBaja",g.defRota)}
+   if(aturdeSi)this.ponerEstado("aturdido",g.aturdeSi.dur);
+   if(g.asusta)this.asustar(g.asusta,g.desde??fuente);
+   if(g.encanta)this.encantar(g.encanta,fuente);
+  }
   if(aguante&&externo&&h>0){aguante.n+=h;if(this.hp-0<1)noCae(this)}
   if(res==="golpe"||h>0){
    if(h>0&&externo){
@@ -116,38 +158,3 @@ export function plantarse(luchador,ctx){
  return ira?.clase!=="bateria"||ira.quieto==null||celdasDe(luchador)>=(ira.tramos??3)||!ctx.r||ctx.r.ko||ctx.d<150||luchador.hp<luchador.hpMax*.3
   ?false:!ctx.amenazas.some(t=>t.t<.9);
 }
-// Lazy portrait loader: new species have no portrait preloaded in the scene (the base only loads
-// the lines it knows), which left "__MISSING" icons in the HUD and the results table. Any Image asking
-// for retrato-<dex> that is not loaded fetches assets/pmd/<dex>/portrait.png and swaps it in.
-const PENDIENTES=new Map;
-export function installPortraitFallback(){
- const P=globalThis.Phaser;
- const proto=P?.GameObjects?.Image?.prototype;
- if(!proto||proto.__p190Retratos)return;
- proto.__p190Retratos=true;
- const original=proto.setTexture;
- proto.setTexture=function(key,frame){
-  if(typeof key==="string"&&key.startsWith("retrato-")&&this.scene?.textures&&!this.scene.textures.exists(key)){
-   const escena=this.scene,esperando=PENDIENTES.get(key)??new Set;
-   esperando.add(this);
-   if(!PENDIENTES.has(key)){
-    PENDIENTES.set(key,esperando);
-    const dex=key.slice(8),img=new Image;
-    img.onload=()=>{
-     if(!escena.textures.exists(key))escena.textures.addImage(key,img);
-     for(const o of esperando){
-      if(!o.active||!o.scene)continue;
-      const dw=o.displayWidth,dh=o.displayHeight,escalado=o.scaleX!==1||o.scaleY!==1;
-      original.call(o,key,frame);
-      if(escalado)o.setDisplaySize(dw,dh);
-     }
-     PENDIENTES.delete(key);
-    };
-    img.onerror=()=>PENDIENTES.delete(key);
-    img.src=`assets/pmd/${dex}/portrait.png`;
-   }
-  }
-  return original.call(this,key,frame);
- };
-}
-installPortraitFallback();
