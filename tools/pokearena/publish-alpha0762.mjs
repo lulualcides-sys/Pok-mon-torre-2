@@ -7,7 +7,7 @@
 import {patchP190Skills,patchP190Fighter,patchP190Ai} from './p190-engine-patches.mjs';
 import {P190_DEXES} from './p190-dexes.mjs';
 import {patchTitleMenuLayout} from './title-menu-layout.mjs';
-import {installCries,patchCryLoader} from './install-cries.mjs';
+import {installCries,patchCryLoader,patchCryVolume} from './install-cries.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -658,7 +658,7 @@ await fs.writeFile(path.join(dest,'habilidades.js'),skillUpdate);
 await fs.writeFile(path.join(dest,'paquetes.js'),packsPatched);
 // Cries on evolution, Mega and gacha: the client asks for them, the mirror never had the files.
 {const cries=await installCries(root),f=path.join(dest,'sonido.js');
- await fs.writeFile(f,patchCryLoader(await read(f)));
+ await fs.writeFile(f,patchCryVolume(patchCryLoader(await read(f))));
  console.log('Cries: '+cries.files+' files, '+cries.bytes+' bytes');}
 fighter=patchP190Fighter(fighter,exactly);
 {const hudAnchor='this.salto-19-k2*7';exactly(fighter,hudAnchor,'status icon row');

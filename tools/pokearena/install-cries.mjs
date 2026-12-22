@@ -16,6 +16,13 @@ export function cryFiles(manifestKeys){
  return [...species.map(d=>[d,Number(d)]),...Object.entries(FORM_CRIES)];
 }
 // Ask only for files that exist: a skin or form without its own cry requests the species file.
+// Owner 2026-12-22: cries at half the client's volume (evolution, Mega and gacha).
+export const CRY_VOLUME=.5;
+export function patchCryVolume(source){
+ const from="sfx(n,{pan:Math.max(-1,Math.min(1,(x-320)/400)),...opciones});return true}";
+ if(source.split(from).length!==2)throw Error("grito anchor drifted");
+ return source.replace(from,"sfx(n,{pan:Math.max(-1,Math.min(1,(x-320)/400)),...opciones,vol:(opciones.vol??1)*"+CRY_VOLUME+"});return true}");
+}
 export function patchCryLoader(source){
  const from="for(const d of dexes){if(!d||gritosPedidos.has(d))continue;";
  if(source.split(from).length!==2)throw Error("prepararGritos anchor drifted");

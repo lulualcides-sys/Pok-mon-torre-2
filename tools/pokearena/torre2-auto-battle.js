@@ -244,15 +244,28 @@ export const isLeagueAutoBattle=scene=>{
  const d=scene?.datos;
  return Boolean(d&&!d.torre2&&(LEAGUE_MODES.has(String(d.modo||'').toLowerCase())||
   d.league===true||d.liga===true||
-  (d.liga&&typeof d.liga==='object')));
+  (d.liga&&typeof d.liga==='object')||
+  // Tournament and Gyms run the native 'cpu' scene against trainer teams, so
+  // AUTO dropped the evolution input there (owner 2026-12-22: same as League).
+  Boolean(d.torneo)||Boolean(d.gimnasio)));
 };
+// Owner 2026-12-22: AUTO evolves and plays the League tactics in EVERY offline
+// mode except the Kanto campaign (its evolutions belong to the save).
+export const isEvolvingAutoBattle=scene=>!scene?.datos?.torre2&&
+ (isLeagueAutoBattle(scene)||autoBattleAllowed(scene));
+// Arena and Survivors put many fighters on the field: the native IA picks its
+// own target there, so the 1v1 chase and move assists stay out of its way.
+const isDuel=scene=>!(scene?.luchadores?.length>2);
+// Gyms keep starting in manual, as before; League and Tournament start in AUTO.
+const autoStartsOn=scene=>Boolean(scene.datos?.torre2)||
+ (isLeagueAutoBattle(scene)&&!scene.datos.gimnasio);
 // Aggressive decision-making only; NO Maestro damage, speed or energy buffs.
 export const LEAGUE_AUTO_TACTICAL=Object.freeze({
  reaccion:.03,error:0,esquiva:.84,basicos:1,reflejo:.12,
  reflejoRival:.16,agresividad:.96,juicio:1,umbralUlti:.62,ventaja:1
 });
 export function tuneLeagueAutoBrain(scene,brain){
- if(!isLeagueAutoBattle(scene)||!brain?.c||typeof brain.c!=='object')return brain;
+ if(!isEvolvingAutoBattle(scene)||!brain?.c||typeof brain.c!=='object')return brain;
  const c=brain.c;
  brain.c={...c,
   pBasico:Math.min(c.pBasico??.30,.17),
@@ -318,7 +331,7 @@ export function wobbuffetAutoInput(scene,actor,input){
   q:slot==='q',e:slot==='e',ax:foe.x,ay:foe.y};
 }
 export function improveLeagueAutoInput(scene,actor,input){
- if(!isLeagueAutoBattle(scene)||scene?.fase!=='lucha'||scene.pausado||
+ if(!isEvolvingAutoBattle(scene)||scene?.fase!=='lucha'||scene.pausado||
     scene.__torre2Changing||!actor||!input||typeof input!=='object'||
     actor.ko||!(Number(actor.hp)>0)||actor.accion?.bloquea||actor.dash||
     actor.est?.aturdido||actor.est?.dormido||actor.est?.congelado||
@@ -331,7 +344,7 @@ export function improveLeagueAutoInput(scene,actor,input){
  // Keep the native dodge untouched; its evasive timing is safety critical.
  if(!input.esp&&(actor.puedeEvolucionar===true||actor.puedeMega===true))
   return {...input,lmb:false,rmb:false,q:false,e:false,mega:true};
- if(input.esp||input.rmb||input.q||input.e)return input;
+ if(!isDuel(scene)||input.esp||input.rmb||input.q||input.e)return input;
  const foe=livingCampaignOpponent(scene,actor);
  if(!foe||!Number.isFinite(actor.x)||!Number.isFinite(actor.y)||
     !Number.isFinite(foe.x)||!Number.isFinite(foe.y)||
@@ -412,7 +425,7 @@ export function installAutoBattle(scene,makeNativeAI){
  // Original Arena stores an evolution FAMILY in def.id and the evolved form
  // in etapa. Both must be part of the key (e.g. Squirtle -> Wartortle).
  const fighterSpecies=actor=>String(actor?.def?.id||actor?.dex||'')+':'+String(actor?.etapa??0);
- const state={enabled:!!scene.datos?.torre2||isLeagueAutoBattle(scene),control:original,read:original.leer,
+ const state={enabled:autoStartsOn(scene),control:original,read:original.leer,
   ai:tuneLeagueAutoBrain(scene,tuneCampaignAutoBrain(scene,makeNativeAI(original.l))),
   autoActor:original.l,autoSpecies:fighterSpecies(original.l),
   autoOpponent:livingCampaignOpponent(scene,original.l),
@@ -435,7 +448,8 @@ export function installAutoBattle(scene,makeNativeAI){
   if(scene.datos?.torre2||isLeagueAutoBattle(scene)){
    const species=fighterSpecies(fighter),foeSpecies=fighterSpecies(foe);
    const playerChanged=fighter!==state.autoActor||species!==state.autoSpecies;
-   const foeChanged=foe!==state.autoOpponent||foeSpecies!==state.autoOpponentSpecies;
+   const foeChanged=isDuel(scene)&&
+    (foe!==state.autoOpponent||foeSpecies!==state.autoOpponentSpecies);
    // Reset tactical memory after either *side* is recalled. Native fighters
    // may be reused in place; resetting only for player switches leaves stale
    // target/attack decisions after Brock sends out Onix or a rival switches.
@@ -474,7 +488,7 @@ export function installAutoBattle(scene,makeNativeAI){
   if(['rmb','q','e'].some(slot=>it[slot]&&
     WEATHER_MOVES[fighter.kit?.[slot]?.nombre]&&!pressured[slot]))
    stats.suppressedWeatherFrames++;
-  return {...pressured,mega:isLeagueAutoBattle(scene)?Boolean(pressured.mega):false};
+  return {...pressured,mega:isEvolvingAutoBattle(scene)?Boolean(pressured.mega):false};
  };
  original.leer=safeRead;
  scene.__torre2AutoMode=state;
@@ -567,7 +581,7 @@ export function bindAutoBattleToScene(Scene,IA){
   // Campaign AUTO: stronger-than-Hard tactical parameters ONLY for the
   // player AUTO brain. No bonus damage, speed, energy, cooldown or VFX changes.
   // Manual control and the original Arena AUTO still use their old settings.
-  const tactic=isLeagueAutoBattle(this)?LEAGUE_AUTO_TACTICAL:campaignAutoProfile(this);
+  const tactic=isEvolvingAutoBattle(this)?LEAGUE_AUTO_TACTICAL:campaignAutoProfile(this);
   const install=()=>installAutoBattle(this,fighter=>new IA(fighter,tactic));
   if(!install()&&autoBattleAllowed(this)&&!this.__torre2AutoRetry){
    // Campaign/Phaser may create the player controller AFTER create().
