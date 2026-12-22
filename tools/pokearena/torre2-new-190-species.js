@@ -5,7 +5,7 @@
  * SpriteCollab at build time (install-johto-sprites.mjs).
  */
 import {NEW_190_ROWS} from "./new-190-data.js";
-import {P190_ROOTS} from "./p190/species-data.js";
+import {P190_ROOTS,P190_DARKRAI_MEGA} from "./p190/species-data.js";
 const canon=s=>String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
  .toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 // PMD/SpriteCollab form keys: Galarian Meowth is form 0002 of #0052.
@@ -38,6 +38,9 @@ export function addNew190Species(original){
   for(const x of [p,...(p.evoluciones||[])]){nativeIds.add(canon(x.id||x.nombre));const d=String(x.dex||"");if(d)nativeDex.add(d.padStart(4,"0"))}
  }
  const added=[];
+ // Mega Darkrai: the owner authorized extending the native Darkrai with its 1.9.0 Mega.
+ {const dk=original.find(p=>p.id==="darkrai"&&!p.torre2ArenaAdded);
+  if(dk&&dk.evoluciones?.[1]&&!dk.evoluciones[1].mega)dk.evoluciones[1].mega=structuredClone(P190_DARKRAI_MEGA);}
  for(const root of P190_ROOTS){
   const dexes=[root,...(root.evoluciones||[])].map(x=>String(x.dex||"").padStart(4,"0"));
   if(nativeIds.has(canon(root.id))||dexes.some(d=>nativeDex.has(d)))continue;

@@ -116,3 +116,38 @@ export function plantarse(luchador,ctx){
  return ira?.clase!=="bateria"||ira.quieto==null||celdasDe(luchador)>=(ira.tramos??3)||!ctx.r||ctx.r.ko||ctx.d<150||luchador.hp<luchador.hpMax*.3
   ?false:!ctx.amenazas.some(t=>t.t<.9);
 }
+// Lazy portrait loader: new species have no portrait preloaded in the scene (the base only loads
+// the lines it knows), which left "__MISSING" icons in the HUD and the results table. Any Image asking
+// for retrato-<dex> that is not loaded fetches assets/pmd/<dex>/portrait.png and swaps it in.
+const PENDIENTES=new Map;
+export function installPortraitFallback(){
+ const P=globalThis.Phaser;
+ const proto=P?.GameObjects?.Image?.prototype;
+ if(!proto||proto.__p190Retratos)return;
+ proto.__p190Retratos=true;
+ const original=proto.setTexture;
+ proto.setTexture=function(key,frame){
+  if(typeof key==="string"&&key.startsWith("retrato-")&&this.scene?.textures&&!this.scene.textures.exists(key)){
+   const escena=this.scene,esperando=PENDIENTES.get(key)??new Set;
+   esperando.add(this);
+   if(!PENDIENTES.has(key)){
+    PENDIENTES.set(key,esperando);
+    const dex=key.slice(8),img=new Image;
+    img.onload=()=>{
+     if(!escena.textures.exists(key))escena.textures.addImage(key,img);
+     for(const o of esperando){
+      if(!o.active||!o.scene)continue;
+      const dw=o.displayWidth,dh=o.displayHeight,escalado=o.scaleX!==1||o.scaleY!==1;
+      original.call(o,key,frame);
+      if(escalado)o.setDisplaySize(dw,dh);
+     }
+     PENDIENTES.delete(key);
+    };
+    img.onerror=()=>PENDIENTES.delete(key);
+    img.src=`assets/pmd/${dex}/portrait.png`;
+   }
+  }
+  return original.call(this,key,frame);
+ };
+}
+installPortraitFallback();

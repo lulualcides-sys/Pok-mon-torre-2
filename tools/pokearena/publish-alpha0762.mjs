@@ -277,12 +277,26 @@ const rielAnchor='}else if(trazo==="recto"){rayoRecto(e,pts,h.tinta??tintaRayo(h
 exactly(guardedSkills,rielAnchor,'beam trace chain (riel)');
 guardedSkills=guardedSkills.replace(rielAnchor,'}else if(trazo==="riel"){pintarRiel(e,curvo&&acierto?pts:[{x:ox,y:oy},{x:gx,y:gy-altFin}],h);const F=vfx.tono(h,16710083);e.cameras.main.flash(70,F>>16,(F>>8)&255,F&255)}else if(trazo==="recto"){rayoRecto(e,pts,h.tinta??tintaRayo(h))}');
 const p190Import='import{registerP190}from"./torre2/p190/bridge.js";import{pintarRiel}from"./torre2/p190/railgun.js";';
-const p190Call='registerP190(FORMAS,{dash,golpe,asistir,paredesActivas,cortarProyectiles,paredEntre,golpearParedes,sueloAgrietado,soltarRayo});';
+const p190Call='registerP190(FORMAS,{dash,golpe,asistir,paredesActivas,cortarProyectiles,paredEntre,golpearParedes,sueloAgrietado,soltarRayo,PINTORES_CHORRO,PINTORES_PROYECTIL});';
 guardedSkills=guardedSkills.replace(p190Anchor,p190Anchor+p190Call);
+// Mega Darkrai painters (1.9.0 PINTORES_CHORRO / PINTORES_PROYECTIL hooks in Proyectil and Chorro).
+{
+ const rep=(label,from,to)=>{exactly(guardedSkills,from,label);guardedSkills=guardedSkills.replace(from,to)};
+ rep('projectile pin init','.setScale(this.escala*1.8).setAlpha(.7).setDepth(1499);',
+  '.setScale(this.escala*1.8).setAlpha(.7).setDepth(1499);this.pin=PINTORES_PROYECTIL[h.pintor]??null;if(this.pin){this.spr.setVisible(false);this.g??=e.add.graphics().setDepth(1500);this.halo?.destroy();this.halo=null}');
+ rep('projectile pin flight','if(this.g){if(this.h.bala)pintarBala(','if(this.pin)this.pin.vuelo(this,dt);else if(this.g){if(this.h.bala)pintarBala(');
+ rep('projectile pin trail','if(this.estela<=0&&!this.h.sub){this.estela=.025;','if(this.estela<=0&&!this.h.sub&&!this.pin){this.estela=.025;');
+ rep('projectile pin end','if(this.h.sub&&!this.quitada)sub.finDisparo(this,golpe2);','if(this.h.sub&&!this.quitada)sub.finDisparo(this,golpe2);if(this.pin?.fin&&!this.quitada)this.pin.fin(this,golpe2,choque);');
+ rep('projectile pin burst','if(!golpe2&&!choque&&!this.h.sub){const[,c]=ESTELA','if(!golpe2&&!choque&&!this.h.sub&&!this.pin){const[,c]=ESTELA');
+ rep('beam pin charge','if(h.hojaCarga&&vfx.hay(e,`${h.hojaCarga}-1`)){this.cargarLuz(','{const pj=PINTORES_CHORRO[h.pintor];if(pj?.carga){pj.carga(this,dt,salidas[0],this.t/h.carga);return true}}if(h.hojaCarga&&vfx.hay(e,`${h.hojaCarga}-1`)){this.cargarLuz(');
+ rep('beam pin body','if(h.haz&&frente>cola)this.pintarHaz(dt,dispara,S,cos,sin,cola,frente,tc);',
+  '{const pj=PINTORES_CHORRO[h.pintor];if(pj){if(frente>cola)pj.haz(this,{dt,dispara,S,cola,frente,tc,punto:(k,j,E=0)=>{const a0=Math.min(k.alt,16),al=k.alt+(a0-k.alt)*Math.min(1,j/80);return{x:k.x+cos*j-sin*E,y:k.y-al+sin*j+cos*E,cos,sin}}})}else if(h.haz&&frente>cola)this.pintarHaz(dt,dispara,S,cos,sin,cola,frente,tc)}');
+ rep('beam pin impact','impactar(r,ultimo){','impactar(r,ultimo){{const pj=PINTORES_CHORRO[this.h.pintor];if(pj?.impacto)return pj.impacto(this,r,ultimo)}');
+}
 const estelaAnchor='const ESTELA={agua:["gota",9684477],';
 exactly(guardedSkills,estelaAnchor,'ESTELA table');
 guardedSkills=guardedSkills.replace(estelaAnchor,estelaAnchor+'barro:["polvo",8145442],');
-const skillUpdate=(p190Import+guardedSkills).replace(fxImport,fxImport+wobbuffetImport)
+const skillUpdate=(p190Import+'const PINTORES_CHORRO={},PINTORES_PROYECTIL={};'+guardedSkills).replace(fxImport,fxImport+wobbuffetImport)
  .replace(fxSpread,'const FORMAS={...TORRE2_FORMS,...TORRE2_WOBBUFFET_FORMS,')
  .replace(presentAnchor,presentAnchor+'try{globalThis.__torre2Cast?.(l,slot,h)}catch{}');
 must(skillUpdate.includes('...TORRE2_WOBBUFFET_FORMS'),'Wobbuffet cast registration failed');
@@ -557,17 +571,20 @@ for(const {target,content} of newModules)await fs.writeFile(path.join(dest,targe
   const decideAnchor='if(f==="deseo")return decideDeseo(this,yo,s)?u:null;';
   const moveAnchor='it.mx=mm>.15?nx/mm:0;it.my=mm>.15?ny/mm:0}sortearTelas';
   const saltoAnchor='if(this.ascender(it,r))return it;';
+  const plumaAnchor='({mx,my}=this.sortearTelas(s,mx,my));';
+  exactly(iaSource,plumaAnchor,'AI feather chase');
   const percAnchor='percibir(r){const yo=this.yo,e=yo.escena,t=yo.t,cfg=this.cfg;const dx=r.x-yo.x,dy=r.y-yo.y,';
   const vistoAnchor='if(r&&!oculto(r))this.vistoEn={x:r.x,y:r.y};';
-  const radAnchor='const rad=s.r.enHumo.h.radio*.6';
+  const radAnchor='if(oculto(s.r)&&this.vistoEn){const rad=s.r.enHumo.h.radio*.6';
   for(const [part,label] of [[saltoAnchor,'AI ascend'],[percAnchor,'AI percibir'],[vistoAnchor,'AI vistoEn'],[radAnchor,'AI hidden aim']])exactly(iaSource,part,label);
   for(const [part,label] of [[caseAnchor,'AI profile switch'],[decideAnchor,'AI special decisions'],[moveAnchor,'AI movement end']])exactly(iaSource,part,label);
   iaSource=iaSource
    .replace(saltoAnchor,saltoAnchor+'{const dj=r&&!r.ko&&this.sentidos?decideSaltos(this,yo,this.sentidos):null;if(dj&&(this.alternaE=!this.alternaE)){it.e=true;it.ax=dj.ax;it.ay=dj.ay;return it}}')
    .replace(percAnchor,'percibir(r){const yo=this.yo,e=yo.escena,t=yo.t,cfg=this.cfg;const dxy=dobleDe(r)??r;const dx=dxy.x-yo.x,dy=dxy.y-yo.y,')
-   .replace(vistoAnchor,'{const dd=dobleDe(r);if(dd)this.vistoEn={x:dd.x,y:dd.y};else if(r&&!oculto(r))this.vistoEn={x:r.x,y:r.y}}')
-   .replace(radAnchor,'const rad=dobleDe(s.r)?8:s.r.enHumo.h.radio*.6');
-  iaSource=iaSource.replace(caseAnchor,'case"monedaPaga":case"desenfreno":case"valhalla":perfilPerrserker(P,h,d);break;'+
+   .replace(vistoAnchor,'{const dd=dobleDe(r);if(dd)this.vistoEn={x:dd.x,y:dd.y};else if(r&&!oculto(r)&&!aOscuras(yo,r))this.vistoEn={x:r.x,y:r.y}}')
+   .replace(plumaAnchor,'{const pl=plumaPara(yo);if(pl){const qx=pl.x-yo.x,qy=pl.y-yo.y,S2=Math.hypot(qx,qy)||1;mx=qx/S2*3;my=qy/S2*3}}'+plumaAnchor)
+   .replace(radAnchor,'const osc=!oculto(s.r)&&aOscuras(yo,s.r);if((oculto(s.r)||osc)&&this.vistoEn){const rad=osc?40:dobleDe(s.r)?8:s.r.enHumo.h.radio*.6');
+  iaSource=iaSource.replace(caseAnchor,'case"eclipseNegro":perfilEclipse(P,h);break;case"monedaPaga":case"desenfreno":case"valhalla":perfilPerrserker(P,h,d);break;'+
    'case"punoIra":case"rabieta":case"espiritu":perfilAnnihilape(P,h,d);break;'+
    'case"tumbaArena":case"mordiscos":case"tormentaArena":perfilKrookodile(P,h);break;'+
    'case"ecoSincro":case"imitar":case"tenderos":perfilKecleon(P,h,d);break;'+
@@ -585,7 +602,7 @@ for(const {target,content} of newModules)await fs.writeFile(path.join(dest,targe
    'import{perfilKrookodile}from"./torre2/p190/krookodile.js";import{perfilKecleon,dobleDe}from"./torre2/p190/kecleon.js";import{perfilChandelure}from"./torre2/p190/chandelure.js";'+
    'import{perfilMamoswine,decideNeblina}from"./torre2/p190/mamoswine.js";import{perfilGoodra}from"./torre2/p190/goodra.js";'+
    'import{perfilNinetales,decideAura,decideSaltos}from"./torre2/p190/ninetales.js";import{perfilMimikyu,decideMuneco}from"./torre2/p190/mimikyu.js";'+
-   'import{plantarse}from"./torre2/p190/engine.js";'+iaSource;
+   'import{plantarse}from"./torre2/p190/engine.js";import{aOscuras,plumaPara,perfilEclipse}from"./torre2/p190/megadarkrai.js";'+iaSource;
   await fs.writeFile(iaFile,iaSource);
  }
  const sheets=JSON.parse(await read(p190Dir+'hojas-new.json'));
@@ -601,6 +618,24 @@ for(const {target,content} of newModules)await fs.writeFile(path.join(dest,targe
   must(!(await fs.stat(target).catch(()=>null)),'vfx sheet would overwrite '+file);
   await fs.copyFile(p190Dir+'assets/vfx/'+file,target);
  }
+}
+// 1.9.0 pixel textures used by Mud-Slap and Castform weather (p-barro, p-clima*).
+{
+ const texturas=JSON.parse(await read(p190Dir+'texturas-new.json'));
+ const vfxFile=path.join(dest,'vfx.js');
+ let vfxSource=await read(vfxFile);
+ const anchor='"p-agua":{p:{a:"#1e3a8a"';
+ exactly(vfxSource,anchor,'p-agua texture');
+ vfxSource=vfxSource.replace(anchor,Object.entries(texturas).map(([k,v])=>JSON.stringify(k)+':'+JSON.stringify(v)).join(',')+','+anchor);
+ await fs.writeFile(vfxFile,vfxSource);
+}
+// HUD portrait must follow evolutions even when the evolved portrait is not loaded yet (lazy loader in p190/engine.js).
+{
+ const hudFile=path.join(dest,'hud.js');
+ let hud=await read(hudFile);
+ const anchor='if(e.textures.exists(`retrato-${l.dex}`))lado.retrato.setTexture(`retrato-${l.dex}`)';
+ exactly(hud,anchor,'HUD portrait refresh');
+ await fs.writeFile(hudFile,hud.replace(anchor,'lado.retrato.setTexture(`retrato-${l.dex}`)'));
 }
 // Owner request (2026-11-19/20): no news on screen. The base client mounts a
 // sliding NEWS side tab (noticias.js) and a patch-notes popup (comunicado.js)
