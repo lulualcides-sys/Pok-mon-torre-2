@@ -35,7 +35,9 @@ export const OFFLINE_PATCHES=Object.freeze({
   R('wave record without server','"NO CONNECTION WHEN THE RUN STARTED · NOT SAVED ONLINE"','"RECORD SAVED ON THIS DEVICE"',2)
  ],
  'escenas/titulo.js':[
-  R('multiplayer entry','{id:"multi",txt:"MULTIPLAYER",escena:"torre2Multi",ico:"personas"},','')
+  R('multiplayer entry','{id:"multi",txt:"MULTIPLAYER",escena:"torre2Multi",ico:"personas"},',''),
+  // On Android this downloaded the original Poké Arena app, not this game.
+  R('foreign app button','this.botonApp=botonApp(this);','this.botonApp=null;')
  ]
 });
 export function patchOffline(file,source){
