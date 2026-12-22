@@ -551,7 +551,32 @@ for(const {target,content} of newModules)await fs.writeFile(path.join(dest,targe
   const iaAnchor='const dn=o.diana(),zx=yo.x-dn.x';
   let iaSource=await read(iaFile);
   exactly(iaSource,iaAnchor,'AI area-threat anchor');
-  await fs.writeFile(iaFile,iaSource.replace(iaAnchor,'const dn=o.diana()??{x:1e5,y:1e5,radio:0,queda:1},zx=yo.x-dn.x'));
+  iaSource=iaSource.replace(iaAnchor,'const dn=o.diana()??{x:1e5,y:1e5,radio:0,queda:1},zx=yo.x-dn.x');
+  // 1.9.0 species AI: threat profiles, special-move decisions, battery stand-still.
+  const caseAnchor='case"hidroFrancotirador":perfilInteleon(P,h,d);break;';
+  const decideAnchor='if(f==="deseo")return decideDeseo(this,yo,s)?u:null;';
+  const moveAnchor='it.mx=mm>.15?nx/mm:0;it.my=mm>.15?ny/mm:0}sortearTelas';
+  for(const [part,label] of [[caseAnchor,'AI profile switch'],[decideAnchor,'AI special decisions'],[moveAnchor,'AI movement end']])exactly(iaSource,part,label);
+  iaSource=iaSource.replace(caseAnchor,'case"monedaPaga":case"desenfreno":case"valhalla":perfilPerrserker(P,h,d);break;'+
+   'case"punoIra":case"rabieta":case"espiritu":perfilAnnihilape(P,h,d);break;'+
+   'case"tumbaArena":case"mordiscos":case"tormentaArena":perfilKrookodile(P,h);break;'+
+   'case"ecoSincro":case"imitar":case"tenderos":perfilKecleon(P,h,d);break;'+
+   'case"columnaFuego":case"rebota":perfilChandelure(P,h,d);break;'+
+   'case"neblina":case"avalancha":perfilMamoswine(P,h,d);break;'+
+   'case"brazoBaba":case"botes":perfilGoodra(P,h,d);break;'+
+   'case"auraEncanto":case"saltosFuego":perfilNinetales(P,h,d);break;'+
+   'case"revolcon":case"munecoTrampa":case"copia":perfilMimikyu(P,h,d);break;'+caseAnchor)
+   .replace(decideAnchor,'if(f==="auraEncanto")return decideAura(yo,s)?u:null;if(f==="munecoTrampa")return decideMuneco(yo,s,u);'+
+   'if(f==="espiritu")return decideEspiritu(yo,s)?u:null;if(f==="valhalla")return decideValhalla(yo,s)?u:null;'+
+   'if(f==="desenfreno")return d<80&&(hp<.65||s.vendido||yo.est.lento)?u:null;'+
+   'if(f==="neblina")return decideNeblina(yo,s,u,h,viene);'+decideAnchor)
+   .replace(moveAnchor,'it.mx=mm>.15?nx/mm:0;it.my=mm>.15?ny/mm:0;if(plantarse(yo,s)){it.mx=0;it.my=0}}sortearTelas');
+  iaSource='import{perfilPerrserker,decideValhalla}from"./torre2/p190/perrserker.js";import{perfilAnnihilape,decideEspiritu}from"./torre2/p190/annihilape.js";'+
+   'import{perfilKrookodile}from"./torre2/p190/krookodile.js";import{perfilKecleon}from"./torre2/p190/kecleon.js";import{perfilChandelure}from"./torre2/p190/chandelure.js";'+
+   'import{perfilMamoswine,decideNeblina}from"./torre2/p190/mamoswine.js";import{perfilGoodra}from"./torre2/p190/goodra.js";'+
+   'import{perfilNinetales,decideAura}from"./torre2/p190/ninetales.js";import{perfilMimikyu,decideMuneco}from"./torre2/p190/mimikyu.js";'+
+   'import{plantarse}from"./torre2/p190/engine.js";'+iaSource;
+  await fs.writeFile(iaFile,iaSource);
  }
  const sheets=JSON.parse(await read(p190Dir+'hojas-new.json'));
  const vfxFile=path.join(dest,'vfx.js');
@@ -585,6 +610,7 @@ for(const {target,content} of newModules)await fs.writeFile(path.join(dest,targe
 }
 await fs.writeFile(path.join(dest,'habilidades.js'),skillUpdate);
 await fs.writeFile(path.join(dest,'paquetes.js'),packsPatched);
+fighter+='\nimport{installP190Engine}from"./torre2/p190/engine.js";installP190Engine(Luchador);\n';
 await fs.writeFile(path.join(dest,'luchador.js'),fighter);
 await fs.writeFile(path.join(dest,'escenas/titulo.js'),title);
 await fs.writeFile(path.join(dest,'red.js'),redPatched);
