@@ -56,3 +56,19 @@ test('every new move form exists in the native module set or the base',()=>{
  assert.ok(/railgun/.test(code)&&/trazo/.test(readFileSync(new URL('../tools/pokearena/publish-alpha0762.mjs',import.meta.url),'utf8')));
  assert.ok(readdirSync(new URL('assets/vfx/',dir)).length===16);
 });
+
+test('retired Jirachi is replaced by its 1.9.0 kit and becomes selectable; native entries stay untouched',()=>{
+ const pika={id:'pikachu',nombre:'PIKACHU',kit:{lmb:{nombre:'X'}}},old={id:'jirachi',nombre:'JIRACHI',desactivado:true,kit:{}};
+ const list=[clone(pika),clone(old)],out=(addNew190Species(list),list); // replaced in place
+ const j=out.filter(p=>p.id==='jirachi');
+ assert.equal(j.length,1);
+ assert.ok(!j[0].desactivado);
+ for(const s of SLOTS)assert.ok(j[0].kit[s]?.nombre,s);
+ assert.deepEqual(out.find(p=>p.id==='pikachu'),pika);
+});
+
+test('sprites: every new sprite key has measured feet, head and width',async()=>{
+ const {P190_DEXES,P190_MEASURES,P190_FORM_DEXES}=await import('../tools/pokearena/p190-dexes.mjs');
+ for(const f of P190_FORM_DEXES)assert.ok(P190_DEXES.includes(f));
+ for(const d of P190_DEXES){const m=P190_MEASURES[d];assert.ok(m?.length===3&&m[0]>0&&m[1]<0&&m[2]>8,d)}
+});
