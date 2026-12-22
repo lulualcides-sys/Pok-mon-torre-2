@@ -6,6 +6,7 @@
  */
 import {patchP190Skills,patchP190Fighter,patchP190Ai} from './p190-engine-patches.mjs';
 import {P190_DEXES} from './p190-dexes.mjs';
+import {patchTitleMenuLayout} from './title-menu-layout.mjs';
 import {installCries,patchCryLoader} from './install-cries.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -781,7 +782,8 @@ if(baseAlpha==='1.4.1'){
  // Owner request 2026-12-12: 8-player CPU tournament (offline, no save access).
  const torMenu='{id:"arena",txt:"ARENA",escena:"preparar",ico:"espadas"},{id:"survivors",txt:"SURVIVORS",ico:"llama"}';
  exactly(ti,torMenu,'tournament menu anchor');
- ti=ti.replace(torMenu,torMenu+',{id:"torneo",txt:"TOURNAMENT",ico:"corona"},{id:"defesa",txt:"BASE DEFENSE",ico:"torre"}');
+ ti=ti.replace(torMenu,torMenu+',{id:"torneo",txt:"TOURNAMENT",ico:"corona"},{id:"defesa",txt:"BASE DEFENSE",ico:"escudo"}');
+ ti=patchTitleMenuLayout(ti,exactly);
  const torHandler='if(o.id==="survivors")return this.abrirSurvivors();';
  exactly(ti,torHandler,'tournament menu handler');
  ti=ti.replace(torHandler,torHandler+'if(o.id==="torneo")return this.abrirTorneo();if(o.id==="defesa")return this.abrirDefesa();');
